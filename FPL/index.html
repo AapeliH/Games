@@ -89,19 +89,40 @@
       background: #fff;
     }
 
+    /* ── GW status tile ── */
+    #gw-status {
+      display: none; align-items: center; justify-content: space-between; gap: 1rem;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+      padding: 0.8rem 1rem; font-size: 0.9rem;
+    }
+    #gw-status .gw-state { display: flex; align-items: center; gap: 0.6rem; font-weight: 700; }
+    #gw-status .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
+    #gw-status .gw-state.live .dot { background: #f0b429; box-shadow: 0 0 0 3px #f0b42933; }
+    #gw-status .gw-state.live .txt { color: #f0b429; }
+    #gw-status .gw-state.done .dot { background: var(--green); }
+    #gw-status .gw-state.done .txt { color: var(--green); }
+    #gw-status .gw-final {
+      display: flex; align-items: center; gap: 0.5rem; font-weight: 700;
+      color: var(--muted); opacity: 0.55; transition: color 0.2s, opacity 0.2s;
+    }
+    #gw-status .gw-final.on { color: var(--green); opacity: 1; }
+    #gw-status .gw-final input { width: 18px; height: 18px; accent-color: var(--green); pointer-events: none; }
+
     /* ── Top stats cards ── */
     #top-stats {
       display: none;
       grid-template-columns: 1fr 1fr 2fr;
+      grid-template-rows: auto 1fr 1fr;   /* status bar stays compact; stat rows absorb the pitch's extra height */
       gap: 0.75rem;
       margin-bottom: 1.5rem;
     }
     /* 2x2 stat boxes on the left, winner's pitch on the right spanning both rows */
-    #card-top3    { grid-column: 1; grid-row: 1; }
-    #card-captain { grid-column: 2; grid-row: 1; }
-    #card-in      { grid-column: 1; grid-row: 2; }
-    #card-out     { grid-column: 2; grid-row: 2; }
-    #card-roster  { grid-column: 3; grid-row: 1 / span 2; }
+    #gw-status    { grid-column: 1 / span 2; grid-row: 1; }
+    #card-top3    { grid-column: 1; grid-row: 2; }
+    #card-captain { grid-column: 2; grid-row: 2; }
+    #card-in      { grid-column: 1; grid-row: 3; }
+    #card-out     { grid-column: 2; grid-row: 3; }
+    #card-roster  { grid-column: 3; grid-row: 1 / span 3; }
 
     /* ── Winner roster (FPL pitch view) ── */
     .roster-head {
@@ -241,7 +262,8 @@
 
     /* ── Responsive ── */
     @media (max-width: 700px) {
-      #top-stats { grid-template-columns: 1fr 1fr; }
+      #top-stats { grid-template-columns: 1fr 1fr; grid-template-rows: none; }
+      #gw-status { grid-column: 1 / -1; grid-row: auto; }
       #card-top3, #card-captain, #card-in, #card-out { grid-column: auto; grid-row: auto; }
       #card-roster { grid-column: 1 / -1; grid-row: auto; }
     }
@@ -265,6 +287,11 @@
   </header>
 
   <div id="top-stats">
+    <div id="gw-status">
+      <div class="gw-state"><span class="dot"></span><span class="txt"></span></div>
+      <label class="gw-final"><input type="checkbox" tabindex="-1" aria-readonly="true"> Data final</label>
+    </div>
+
     <div class="stat-card" id="card-top3">
       <div class="card-title">GW <span id="gw-label">—</span> Top 3</div>
     </div>
@@ -378,6 +405,18 @@
     return `<div class="pl">${band}${shirt}<div class="nm" title="${name}">${name}</div><div class="pt">${p.pts}</div></div>`;
   }
 
+  function renderStatus(data) {
+    const st = data.gwStatus;
+    if (!st) return;                       // older data.json without status flags
+    const box = document.getElementById('gw-status');
+    const state = box.querySelector('.gw-state');
+    state.className = 'gw-state ' + (st.finished ? 'done' : 'live');
+    state.querySelector('.txt').textContent = `GW ${data.maxGW} · ${st.finished ? 'Finished' : 'Live'}`;
+    box.querySelector('.gw-final').classList.toggle('on', st.dataChecked);
+    box.querySelector('input').checked = st.dataChecked;
+    box.style.display = 'flex';
+  }
+
   function renderRoster(data) {
     const w = data.winner;
     const card = document.getElementById('card-roster');
@@ -480,6 +519,7 @@
       playerRows(topOut, ids.length).forEach(el => document.getElementById('card-out').appendChild(el));
 
       // ── Winner's team (FPL pitch view) ──
+      renderStatus(data);
       renderRoster(data);
 
       $topStat.style.display = 'grid';

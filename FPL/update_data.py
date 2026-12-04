@@ -64,6 +64,9 @@ def main():
     with ThreadPoolExecutor(max_workers=6) as ex:
         extra = dict(zip(ids, ex.map(picks_and_transfers, ids)))
 
+    # Gameweek status flags: finished = all matches done, data_checked = points final
+    gw_event = next((e for e in bootstrap["events"] if e["id"] == max_gw), {})
+
     # Gameweek winner (highest points in the latest GW) and their full roster
     def gw_points(i):
         return next((e["points"] for e in histories[i] if e["event"] == max_gw), -1)
@@ -99,6 +102,10 @@ def main():
         "leagueId": LEAGUE_ID,
         "maxGW": max_gw,
         "playerName": player_name,
+        "gwStatus": {
+            "finished": bool(gw_event.get("finished")),
+            "dataChecked": bool(gw_event.get("data_checked")),
+        },
         "playerInfo": player_info,
         "winner": winner,
         "chips": {str(i): extra[i][2] for i in ids if extra[i][2]},
