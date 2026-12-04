@@ -66,6 +66,7 @@ def main():
 
     # Gameweek status flags: finished = all matches done, data_checked = points final
     gw_event = next((e for e in bootstrap["events"] if e["id"] == max_gw), {})
+    fixtures = get(f"fixtures/?event={max_gw}")
 
     # Gameweek winner(s): everyone on the highest score (ties = joint winners), with full rosters
     def gw_points(i):
@@ -110,6 +111,9 @@ def main():
         "gwStatus": {
             "finished": bool(gw_event.get("finished")),
             "dataChecked": bool(gw_event.get("data_checked")),
+            "matchesTotal": len(fixtures),
+            "matchesStarted": sum(1 for f in fixtures if f.get("started")),
+            "matchesFinished": sum(1 for f in fixtures if f.get("finished") or f.get("finished_provisional")),
         },
         "playerInfo": player_info,
         "winners": winners,

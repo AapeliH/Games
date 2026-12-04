@@ -101,12 +101,6 @@
     #gw-status .gw-state.live .txt { color: #f0b429; }
     #gw-status .gw-state.done .dot { background: var(--green); }
     #gw-status .gw-state.done .txt { color: var(--green); }
-    #gw-status .gw-final {
-      display: flex; align-items: center; gap: 0.5rem; font-weight: 700;
-      color: var(--muted); opacity: 0.55; transition: color 0.2s, opacity 0.2s;
-    }
-    #gw-status .gw-final.on { color: var(--green); opacity: 1; }
-    #gw-status .gw-final input { width: 18px; height: 18px; accent-color: var(--green); pointer-events: none; }
 
     /* ── Top stats cards ── */
     #top-stats {
@@ -295,8 +289,8 @@
 
   <div id="top-stats">
     <div id="gw-status">
-      <div class="gw-state"><span class="dot"></span><span class="txt"></span></div>
-      <label class="gw-final">Gameweek points locked <input type="checkbox" tabindex="-1" aria-readonly="true"></label>
+      <div class="gw-state" id="gw-part"><span class="dot"></span><span class="txt"></span></div>
+      <div class="gw-state" id="match-part"><span class="dot"></span><span class="txt"></span></div>
     </div>
 
     <div class="stat-card" id="card-top3">
@@ -415,13 +409,19 @@
   function renderStatus(data) {
     const st = data.gwStatus;
     if (!st) return;                       // older data.json without status flags
-    const box = document.getElementById('gw-status');
-    const state = box.querySelector('.gw-state');
-    state.className = 'gw-state ' + (st.finished ? 'done' : 'live');
-    state.querySelector('.txt').textContent = `GW ${data.maxGW} · ${st.finished ? 'Finished' : 'Live'}`;
-    box.querySelector('.gw-final').classList.toggle('on', st.dataChecked);
-    box.querySelector('input').checked = st.dataChecked;
-    box.style.display = 'flex';
+    const total = st.matchesTotal ?? 0, done = st.matchesFinished ?? 0;
+    const matchesDone = total > 0 && done >= total;
+    const matchLabel  = matchesDone ? 'Finished' : (st.matchesStarted ? 'Live' : 'Upcoming');
+
+    // Flow: GW Live + matches Live n/N  ->  GW Live + matches Finished N/N  ->  GW Finished + matches Finished N/N
+    const set = (id, text, isDone) => {
+      const el = document.getElementById(id);
+      el.className = 'gw-state ' + (isDone ? 'done' : 'live');
+      el.querySelector('.txt').textContent = text;
+    };
+    set('gw-part',    `GW ${data.maxGW}: ${st.dataChecked ? 'Finished' : 'Live'}`, st.dataChecked);
+    set('match-part', `Matches: ${matchLabel}${total ? ` ${done}/${total}` : ''}`, matchesDone);
+    document.getElementById('gw-status').style.display = 'flex';
   }
 
   function renderRoster(data, idx = 0) {
