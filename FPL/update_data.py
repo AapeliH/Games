@@ -55,20 +55,53 @@ def main():
 
     def picks_and_transfers(i):
         try:
-            picks = get(f"entry/{i}/event/{max_gw}/picks/")["picks"]
+            pr = get(f"entry/{i}/event/{max_gw}/picks/")
         except Exception:  # noqa: BLE001
-            picks = []
+            pr = {"picks": [], "active_chip": None, "entry_history": {}}
         transfers = [t for t in get(f"entry/{i}/transfers/") if t["event"] == max_gw]
-        return picks, transfers
+        return pr["picks"], transfers, pr.get("active_chip"), pr.get("entry_history") or {}
 
     with ThreadPoolExecutor(max_workers=6) as ex:
         extra = dict(zip(ids, ex.map(picks_and_transfers, ids)))
+
+    # Gameweek winner (highest points in the latest GW) and their full roster
+    def gw_points(i):
+        return next((e["points"] for e in histories[i] if e["event"] == max_gw), -1)
+
+    winner_id = max(ids, key=gw_points)
+    w_picks, _, w_chip, w_hist = extra[winner_id]
+    live = {e["id"]: e["stats"]["total_points"] for e in get(f"event/{max_gw}/live/")["elements"]}
+    team_code = {t["id"]: t["code"] for t in bootstrap["teams"]}
+    player_info = {  # element_type (1 GK, 2 DEF, 3 MID, 4 FWD), club code for shirt image
+        str(p["id"]): [p["element_type"], team_code.get(p["team"])] for p in bootstrap["elements"]
+    }
+    winner = {
+        "entry": winner_id,
+        "points": gw_points(winner_id),
+        "chip": w_chip,
+        "transferCost": w_hist.get("event_transfers_cost", 0),
+        "benchPoints": w_hist.get("points_on_bench", 0),
+        "picks": [
+            {
+                "element": p["element"],
+                "position": p["position"],
+                "multiplier": p["multiplier"],
+                "is_captain": p["is_captain"],
+                "is_vice_captain": p["is_vice_captain"],
+                "pts": live.get(p["element"], 0),
+            }
+            for p in w_picks
+        ],
+    }
 
     data = {
         "updated": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "leagueId": LEAGUE_ID,
         "maxGW": max_gw,
         "playerName": player_name,
+        "playerInfo": player_info,
+        "winner": winner,
+        "chips": {str(i): extra[i][2] for i in ids if extra[i][2]},
         "meta": meta,
         # keep only what the page uses
         "histories": {

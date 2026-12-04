@@ -125,10 +125,70 @@
     /* ── Top stats cards ── */
     #top-stats {
       display: none;
-      grid-template-columns: repeat(4, 1fr);
+      grid-template-columns: 1fr 1fr 2fr;
       gap: 0.75rem;
       margin-bottom: 1.5rem;
     }
+    /* 2x2 stat boxes on the left, winner's pitch on the right spanning both rows */
+    #card-top3    { grid-column: 1; grid-row: 1; }
+    #card-captain { grid-column: 2; grid-row: 1; }
+    #card-in      { grid-column: 1; grid-row: 2; }
+    #card-out     { grid-column: 2; grid-row: 2; }
+    #card-roster  { grid-column: 3; grid-row: 1 / span 2; }
+
+    /* ── Winner roster (FPL pitch view) ── */
+    .roster-head {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem;
+      margin-bottom: 0.75rem; font-size: 0.82rem;
+    }
+    .roster-head .who { font-weight: 700; }
+    .roster-head .sub { color: var(--muted); }
+    .chip {
+      display: inline-block; font-size: 0.68rem; font-weight: 700;
+      padding: 2px 8px; border-radius: 99px; letter-spacing: 0.03em;
+      background: var(--purple); color: #fff;
+    }
+    .chip.none { background: var(--border); color: var(--muted); font-weight: 600; }
+    .chip.other { background: transparent; border: 1px solid var(--border); color: var(--muted); font-weight: 600; }
+    .pitch {
+      border-radius: 10px; padding: 1rem 0.5rem 0.75rem;
+      background:
+        repeating-linear-gradient(180deg, #1f7a45 0 44px, #1c6f40 44px 88px);
+      display: flex; flex-direction: column; gap: 0.9rem;
+    }
+    .pitch-row { display: flex; justify-content: center; gap: clamp(0.3rem, 1.2vw, 1rem); }
+    .bench {
+      display: flex; justify-content: center; gap: clamp(0.3rem, 1.2vw, 1rem);
+      margin-top: 0.6rem; padding: 0.75rem 0.5rem;
+      background: var(--bg); border-radius: 10px;
+    }
+    .bench-label {
+      font-size: 0.65rem; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.06em; color: var(--muted); text-align: center; margin-top: 0.75rem;
+    }
+    .pl { width: 64px; text-align: center; position: relative; }
+    .pl .shirt { width: 40px; height: 40px; display: block; margin: 0 auto; object-fit: contain; }
+    .pl .shirt-fallback {
+      width: 34px; height: 34px; border-radius: 50%; margin: 3px auto;
+      background: var(--purple);
+    }
+    .pl .nm {
+      font-size: 0.7rem; font-weight: 600; background: #fff; color: #111;
+      border-radius: 4px 4px 0 0; padding: 1px 3px; margin-top: 2px;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .pl .pt {
+      font-size: 0.7rem; font-weight: 700; background: #37003c; color: #fff;
+      border-radius: 0 0 4px 4px; padding: 1px 3px;
+    }
+    .pl .armband {
+      position: absolute; top: 0; right: 6px;
+      width: 16px; height: 16px; border-radius: 50%;
+      background: #111; color: #fff; border: 1px solid #fff;
+      font-size: 0.6rem; font-weight: 700; line-height: 14px;
+    }
+    .bench .pl .nm { background: var(--surface); color: var(--text); }
+    .bench .pl .shirt { opacity: 0.85; }
     .stat-card {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -217,9 +277,15 @@
     .retry-btn:hover { opacity: 0.85; }
 
     /* ── Responsive ── */
-    @media (max-width: 700px) { #top-stats { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 700px) {
+      #top-stats { grid-template-columns: 1fr 1fr; }
+      #card-top3, #card-captain, #card-in, #card-out { grid-column: auto; grid-row: auto; }
+      #card-roster { grid-column: 1 / -1; grid-row: auto; }
+    }
     @media (max-width: 420px) {
       #top-stats { grid-template-columns: 1fr; }
+      #card-roster { grid-column: 1; }
+      .pl { width: 56px; }
       th, td { padding: 0.6rem 0.65rem; }
       header h1 { font-size: 1.3rem; }
     }
@@ -253,6 +319,9 @@
     </div>
     <div class="stat-card" id="card-out">
       <div class="card-title">Top Transfers Out</div>
+    </div>
+    <div class="stat-card" id="card-roster">
+      <div class="card-title">GW <span class="roster-gw">—</span> Winner's Team</div>
     </div>
   </div>
 
@@ -297,7 +366,7 @@
     $bar.style.width       = '0%';
     $spinner.style.display = '';
     // clear stat card content (keep titles)
-    ['card-top3','card-captain','card-in','card-out'].forEach(id => {
+    ['card-top3','card-captain','card-in','card-out','card-roster'].forEach(id => {
       const card = document.getElementById(id);
       Array.from(card.children).forEach(el => {
         if (!el.classList.contains('card-title')) el.remove();
@@ -343,6 +412,72 @@
         <div class="player-bar-wrap"><div class="player-bar" style="width:${pct}%"></div></div>`;
       return div;
     });
+  }
+
+  const CHIP_NAMES = {
+    wildcard: 'Wildcard', freehit: 'Free Hit', bboost: 'Bench Boost',
+    '3xc': 'Triple Captain', manager: 'Assistant Manager'
+  };
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+  function playerCard(p, data) {
+    const [, code] = data.playerInfo[p.element] ?? [];
+    const name = esc(data.playerName[p.element] ?? `#${p.element}`);
+    const shirt = code != null
+      ? `<img class="shirt" alt="" loading="lazy"
+           src="https://fantasy.premierleague.com/dist/img/shirts/standard/shirt_${code}-110.png"
+           onerror="this.outerHTML='<div class=&quot;shirt-fallback&quot;></div>'">`
+      : '<div class="shirt-fallback"></div>';
+    const band = p.is_captain ? '<span class="armband">C</span>'
+               : p.is_vice_captain ? '<span class="armband">V</span>' : '';
+    return `<div class="pl">${band}${shirt}<div class="nm" title="${name}">${name}</div><div class="pt">${p.pts}</div></div>`;
+  }
+
+  function renderRoster(data) {
+    const w = data.winner;
+    const card = document.getElementById('card-roster');
+    card.querySelector('.roster-gw').textContent = data.maxGW;
+    const m = data.meta[w.entry] ?? {};
+
+    const picks = [...w.picks].sort((a, b) => a.position - b.position);
+    const xi    = picks.filter(p => p.position <= 11);
+    const bench = picks.filter(p => p.position > 11);
+    const rows  = [1, 2, 3, 4].map(t =>
+      xi.filter(p => (data.playerInfo[p.element] ?? [])[0] === t));
+
+    // Chip used by the winner, and chips played elsewhere in the league this GW
+    const winnerChip = w.chip
+      ? `<span class="chip">${esc(CHIP_NAMES[w.chip] ?? w.chip)}</span>`
+      : '<span class="chip none">No chip</span>';
+    const others = {};
+    Object.entries(data.chips ?? {}).forEach(([entry, chip]) => {
+      if (String(entry) === String(w.entry)) return;
+      others[chip] = (others[chip] ?? 0) + 1;
+    });
+    const otherChips = Object.entries(others)
+      .map(([c, n]) => `<span class="chip other">${esc(CHIP_NAMES[c] ?? c)} ×${n}</span>`).join(' ');
+
+    const head = document.createElement('div');
+    head.className = 'roster-head';
+    head.innerHTML = `
+      <span class="who">${esc(m.manager ?? '—')}</span>
+      <span class="sub">${esc(m.team ?? '')} · ${w.points} pts${w.transferCost ? ` (−${w.transferCost} transfers)` : ''}</span>
+      ${winnerChip}
+      ${otherChips ? `<span class="sub">Also played in league:</span> ${otherChips}` : ''}`;
+
+    const pitch = document.createElement('div');
+    pitch.className = 'pitch';
+    pitch.innerHTML = rows.map(r =>
+      `<div class="pitch-row">${r.map(p => playerCard(p, data)).join('')}</div>`).join('');
+
+    const label = document.createElement('div');
+    label.className = 'bench-label';
+    label.textContent = `Bench · ${w.benchPoints} pts`;
+    const benchEl = document.createElement('div');
+    benchEl.className = 'bench';
+    benchEl.innerHTML = bench.map(p => playerCard(p, data)).join('');
+
+    card.append(head, pitch, label, benchEl);
   }
 
   async function main() {
@@ -404,6 +539,9 @@
       const topOut = Object.entries(transOut).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([n,c])=>({name:n,count:c}));
       playerRows(topIn,  ids.length).forEach(el => document.getElementById('card-in').appendChild(el));
       playerRows(topOut, ids.length).forEach(el => document.getElementById('card-out').appendChild(el));
+
+      // ── Winner's team (FPL pitch view) ──
+      renderRoster(data);
 
       $topStat.style.display = 'grid';
 
