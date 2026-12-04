@@ -281,6 +281,7 @@
     .sec-sub { color: var(--muted); font-size: 0.75rem; font-weight: 600; }
     .chips-cell { white-space: normal; min-width: 14rem; }
     .chips-cell .chip { background: #2a1f4a; color: #c4b5fd; font-weight: 600; margin: 1px 4px 1px 0; }
+    .chips-cell .chip.played { background: #10352a; color: var(--green); }
     .rank-cell { font-weight: 700; color: var(--muted); width: 2.5rem; }
     table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
     thead tr { background: var(--surface); border-bottom: 2px solid var(--purple); }
@@ -299,11 +300,6 @@
     td { padding: 0.75rem 1rem; white-space: nowrap; }
     .gw-cell { font-weight: 700; color: var(--muted); width: 3rem; }
     .pts-cell { font-weight: 700; color: var(--green); }
-    .badge {
-      display: inline-block; background: var(--purple); color: #fff;
-      font-size: 0.65rem; font-weight: 700; padding: 1px 6px;
-      border-radius: 99px; margin-left: 6px; vertical-align: middle; letter-spacing: 0.04em;
-    }
 
     /* ── Error box ── */
     .error {
@@ -710,11 +706,6 @@
       gwWinners.push({ gw, entries, pts: topPts });
     }
 
-    const winCount = {};
-    gwWinners.forEach(({ entries }) => entries.forEach(id => {
-      winCount[id] = (winCount[id] ?? 0) + 1;
-    }));
-
     [...gwWinners].reverse().forEach(({ gw, entries, pts }) => {
       const tr = document.createElement('tr');
       tr.dataset.gw = gw;
@@ -724,10 +715,7 @@
       const lines = fn => entries.map(id => `<div>${fn(id)}</div>`).join('');
       tr.innerHTML = `
         <td class="gw-cell">${gw}</td>
-        <td>${entries.length ? lines(id => {
-          const wins = winCount[id] ?? 0;
-          return `${esc(meta[id]?.manager ?? '—')}${wins > 1 ? `<span class="badge">${wins} wins</span>` : ''}`;
-        }) : dash}</td>
+        <td>${entries.length ? lines(id => esc(meta[id]?.manager ?? '—')) : dash}</td>
         <td>${entries.length ? lines(id => esc(meta[id]?.team ?? '—')) : dash}</td>
         <td style="text-align:right">${pts >= 0 ? `<span class="pts-cell">${pts}</span>` : dash}</td>`;
       tr.addEventListener('click', () => selectGW(gw, { scroll: true }));
@@ -753,6 +741,10 @@
     });
   }
 
+  // Chips the manager activated in exactly this gameweek
+  const chipsPlayedIn = (entry, gw) =>
+    (DATA.chipsUsed?.[String(entry)] ?? []).filter(u => u.event === gw).map(u => u.name);
+
   function renderLeague(gw) {
     if (!DATA.chipRules) return;
     const rows = Object.keys(DATA.meta).map(id => {
@@ -773,7 +765,11 @@
     body.innerHTML = '';
     rows.forEach(r => {
       const m = DATA.meta[r.id] ?? {};
-      const chips = availableChips(r.id, gw);
+      const played = chipsPlayedIn(r.id, gw), avail = availableChips(r.id, gw);
+      const pills = CHIP_ORDER.flatMap(c => [
+        ...(played.includes(c) ? [`<span class="chip played" title="Played in GW ${gw}">${esc(CHIP_NAMES[c] ?? c)}</span>`] : []),
+        ...(avail.includes(c)  ? [`<span class="chip">${esc(CHIP_NAMES[c] ?? c)}</span>`] : []),
+      ]);
       const tr = document.createElement('tr');
       tr.innerHTML = `
         <td class="rank-cell">${r.rank}</td>
@@ -781,8 +777,7 @@
         <td>${esc(m.team ?? '—')}</td>
         <td style="text-align:right">${r.gwPts}</td>
         <td style="text-align:right"><span class="pts-cell">${r.total}</span></td>
-        <td class="chips-cell">${chips.length
-          ? chips.map(c => `<span class="chip">${esc(CHIP_NAMES[c] ?? c)}</span>`).join('')
+        <td class="chips-cell">${pills.length ? pills.join('')
           : '<span style="color:var(--muted)">—</span>'}</td>`;
       body.appendChild(tr);
     });
