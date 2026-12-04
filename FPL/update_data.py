@@ -211,7 +211,10 @@ def main():
             for c in bootstrap["chips"]
         ],
         "histories": {
-            str(i): [{"event": e["event"], "points": e["points"]} for e in h]
+            str(i): [
+                {"event": e["event"], "points": e["points"], "cost": e.get("event_transfers_cost", 0)}
+                for e in h
+            ]
             for i, h in histories.items()
         },
     }

@@ -630,6 +630,7 @@
       renderTransfers(view);
       renderStatus(view);
       renderRoster(view);
+      renderLeague(n);
       $topStat.style.display = 'grid';
     } catch (err) {
       if (token === loadToken) showError(err);
@@ -736,34 +737,50 @@
     document.getElementById('winners-section').hidden = false;
   }
 
-  // League status: FPL standings plus the chips each manager still has this half of the season
+  // League status as it stood after the selected gameweek: standings, points and chips still available.
+  // Points are net of transfer hits, which is how FPL computes the league total.
   const CHIP_ORDER = ['wildcard', 'freehit', 'bboost', '3xc'];
-  function availableChips(entry) {
-    const gw = DATA.maxGW, used = DATA.chipsUsed?.[String(entry)] ?? [];
+  const netPts = row => row.points - (row.cost ?? 0);
+
+  // Chips a manager can still play from the next gameweek on, counting chips used up to and including gw
+  function availableChips(entry, gw) {
+    const used = (DATA.chipsUsed?.[String(entry)] ?? []).filter(u => u.event <= gw);
+    const next = Math.min(gw + 1, 38);
     return CHIP_ORDER.filter(name => {
-      const rule = DATA.chipRules?.find(r => r.name === name && r.start <= gw && gw <= r.stop);
-      if (!rule) return false;                                   // not playable yet
+      const rule = DATA.chipRules?.find(r => r.name === name && r.start <= next && next <= r.stop);
+      if (!rule) return false;                                   // no playable window
       return !used.some(u => u.name === name && u.event >= rule.start && u.event <= rule.stop);
     });
   }
 
-  function buildLeague() {
-    if (!DATA.standings) return;
-    const gw = DATA.maxGW;
-    const stop = DATA.chipRules?.find(r => r.start <= gw && gw <= r.stop)?.stop;
-    document.getElementById('league-sub').textContent = stop ? `· chips available until GW ${stop}` : '';
+  function renderLeague(gw) {
+    if (!DATA.chipRules) return;
+    const rows = Object.keys(DATA.meta).map(id => {
+      const hist = (DATA.histories[id] ?? []).filter(e => e.event <= gw);
+      const cur = hist.find(e => e.event === gw);
+      if (!cur) return null;                                     // manager not in the game yet
+      return { id, gwPts: netPts(cur), total: hist.reduce((t, e) => t + netPts(e), 0) };
+    }).filter(Boolean).sort((a, b) => b.total - a.total);
+    rows.forEach(r => { r.rank = rows.findIndex(x => x.total === r.total) + 1; });   // ties share a rank
+
+    const next = Math.min(gw + 1, 38);
+    const stop = DATA.chipRules.find(r => r.start <= next && next <= r.stop)?.stop;
+    document.getElementById('league-sub').textContent =
+      `· after GW ${gw}${stop ? ` · chips available until GW ${stop}` : ''}`;
     document.getElementById('league-gw-head').textContent = `GW ${gw}`;
+
     const body = document.getElementById('league-body');
-    [...DATA.standings].sort((a, b) => a.rank - b.rank).forEach(t => {
-      const m = DATA.meta[String(t.entry)] ?? {};
-      const chips = availableChips(t.entry);
+    body.innerHTML = '';
+    rows.forEach(r => {
+      const m = DATA.meta[r.id] ?? {};
+      const chips = availableChips(r.id, gw);
       const tr = document.createElement('tr');
       tr.innerHTML = `
-        <td class="rank-cell">${t.rank}</td>
+        <td class="rank-cell">${r.rank}</td>
         <td>${esc(m.manager ?? '—')}</td>
         <td>${esc(m.team ?? '—')}</td>
-        <td style="text-align:right">${t.eventTotal}</td>
-        <td style="text-align:right"><span class="pts-cell">${t.total}</span></td>
+        <td style="text-align:right">${r.gwPts}</td>
+        <td style="text-align:right"><span class="pts-cell">${r.total}</span></td>
         <td class="chips-cell">${chips.length
           ? chips.map(c => `<span class="chip">${esc(CHIP_NAMES[c] ?? c)}</span>`).join('')
           : '<span style="color:var(--muted)">—</span>'}</td>`;
@@ -779,7 +796,6 @@
         'Updated ' + new Date(DATA.updated).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
       buildNav();
       buildTable();
-      buildLeague();
       const fromHash = Number((location.hash.match(/gw=(\d+)/) ?? [])[1]);
       await renderGW(fromHash >= 1 && fromHash <= DATA.maxGW ? fromHash : DATA.maxGW);
     } catch (err) {
