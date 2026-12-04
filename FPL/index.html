@@ -172,7 +172,6 @@
       border: 1px solid var(--border); border-radius: 99px; padding: 3px 10px;
     }
     .roster-tabs button.active { background: var(--purple); border-color: var(--purple); color: #fff; }
-    .chip.other { background: transparent; border: 1px solid var(--border); color: var(--muted); font-weight: 600; }
     .pitch {
       border-radius: 10px; padding: 1rem 0.5rem 0.75rem;
       background:
@@ -257,6 +256,32 @@
 
     /* ── Table ── */
     #table-wrap { overflow-x: auto; display: none; }
+    .table-scroll { overflow-x: auto; }
+
+    /* ── Collapsible sections ── */
+    details.section { margin-bottom: 1rem; }
+    details.section[hidden] { display: none; }
+    details.section > summary {
+      list-style: none; cursor: pointer; user-select: none;
+      display: flex; align-items: center; gap: 0.6rem;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+      padding: 0.8rem 1rem; font-size: 0.9rem; font-weight: 700;
+      transition: border-color 0.15s;
+    }
+    details.section > summary::-webkit-details-marker { display: none; }
+    details.section > summary::before {
+      content: ''; width: 0; height: 0; flex-shrink: 0;
+      border-top: 5px solid transparent; border-bottom: 5px solid transparent;
+      border-left: 6px solid var(--muted); transition: transform 0.15s;
+    }
+    details.section[open] > summary::before { transform: rotate(90deg); }
+    details.section > summary:hover, details.section[open] > summary { border-color: var(--purple); }
+    details.section > summary:focus-visible { outline: 2px solid var(--purple); outline-offset: 1px; }
+    details.section[open] > summary { margin-bottom: 0.75rem; }
+    .sec-sub { color: var(--muted); font-size: 0.75rem; font-weight: 600; }
+    .chips-cell { white-space: normal; min-width: 14rem; }
+    .chips-cell .chip { background: #2a1f4a; color: #c4b5fd; font-weight: 600; margin: 1px 4px 1px 0; }
+    .rank-cell { font-weight: 700; color: var(--muted); width: 2.5rem; }
     table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
     thead tr { background: var(--surface); border-bottom: 2px solid var(--purple); }
     th {
@@ -354,19 +379,41 @@
     <div class="stat-card" id="card-roster"></div>
   </div>
 
-  <div id="table-wrap">
-    <table>
-      <thead>
-        <tr>
-          <th>GW</th>
-          <th>Manager</th>
-          <th>Team name</th>
-          <th style="text-align:right">GW pts</th>
-        </tr>
-      </thead>
-      <tbody id="tbody"></tbody>
-    </table>
-  </div>
+  <details class="section" id="winners-section" hidden>
+    <summary>Previous weeks' winners</summary>
+    <div id="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>GW</th>
+            <th>Manager</th>
+            <th>Team name</th>
+            <th style="text-align:right">GW pts</th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </details>
+
+  <details class="section" id="league-section" hidden>
+    <summary>League status <span class="sec-sub" id="league-sub"></span></summary>
+    <div class="table-scroll">
+      <table id="league-table">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Manager</th>
+            <th>Team name</th>
+            <th style="text-align:right" id="league-gw-head">GW pts</th>
+            <th style="text-align:right">Total</th>
+            <th>Chips available</th>
+          </tr>
+        </thead>
+        <tbody id="league-body"></tbody>
+      </table>
+    </div>
+  </details>
 
   <div class="error" id="error-box"></div>
 
@@ -477,25 +524,17 @@
     const rows  = [1, 2, 3, 4].map(t =>
       xi.filter(p => (data.playerInfo[p.element] ?? [])[0] === t));
 
-    // Chip used by the winner, and chips played elsewhere in the league this GW
+    // Chip the winner played this gameweek
     const winnerChip = w.chip
       ? `<span class="chip">${esc(CHIP_NAMES[w.chip] ?? w.chip)}</span>`
       : '<span class="chip none">No chip</span>';
-    const others = {};
-    Object.entries(data.chips ?? {}).forEach(([entry, chip]) => {
-      if (String(entry) === String(w.entry)) return;
-      others[chip] = (others[chip] ?? 0) + 1;
-    });
-    const otherChips = Object.entries(others)
-      .map(([c, n]) => `<span class="chip other">${esc(CHIP_NAMES[c] ?? c)} ×${n}</span>`).join(' ');
 
     const head = document.createElement('div');
     head.className = 'roster-head';
     head.innerHTML = `
       <span class="who">${esc(m.manager ?? '—')}</span>
       <span class="sub">${esc(m.team ?? '')} · ${w.points} pts${w.transferCost ? ` (−${w.transferCost} transfers)` : ''}</span>
-      ${winnerChip}
-      ${otherChips ? `<span class="sub">Also played in league:</span> ${otherChips}` : ''}`;
+      ${winnerChip}`;
 
     const pitch = document.createElement('div');
     pitch.className = 'pitch';
@@ -694,6 +733,43 @@
       $tbody.appendChild(tr);
     });
     $tableW.style.display = 'block';
+    document.getElementById('winners-section').hidden = false;
+  }
+
+  // League status: FPL standings plus the chips each manager still has this half of the season
+  const CHIP_ORDER = ['wildcard', 'freehit', 'bboost', '3xc'];
+  function availableChips(entry) {
+    const gw = DATA.maxGW, used = DATA.chipsUsed?.[String(entry)] ?? [];
+    return CHIP_ORDER.filter(name => {
+      const rule = DATA.chipRules?.find(r => r.name === name && r.start <= gw && gw <= r.stop);
+      if (!rule) return false;                                   // not playable yet
+      return !used.some(u => u.name === name && u.event >= rule.start && u.event <= rule.stop);
+    });
+  }
+
+  function buildLeague() {
+    if (!DATA.standings) return;
+    const gw = DATA.maxGW;
+    const stop = DATA.chipRules?.find(r => r.start <= gw && gw <= r.stop)?.stop;
+    document.getElementById('league-sub').textContent = stop ? `· chips available until GW ${stop}` : '';
+    document.getElementById('league-gw-head').textContent = `GW ${gw}`;
+    const body = document.getElementById('league-body');
+    [...DATA.standings].sort((a, b) => a.rank - b.rank).forEach(t => {
+      const m = DATA.meta[String(t.entry)] ?? {};
+      const chips = availableChips(t.entry);
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td class="rank-cell">${t.rank}</td>
+        <td>${esc(m.manager ?? '—')}</td>
+        <td>${esc(m.team ?? '—')}</td>
+        <td style="text-align:right">${t.eventTotal}</td>
+        <td style="text-align:right"><span class="pts-cell">${t.total}</span></td>
+        <td class="chips-cell">${chips.length
+          ? chips.map(c => `<span class="chip">${esc(CHIP_NAMES[c] ?? c)}</span>`).join('')
+          : '<span style="color:var(--muted)">—</span>'}</td>`;
+      body.appendChild(tr);
+    });
+    document.getElementById('league-section').hidden = false;
   }
 
   async function main() {
@@ -703,6 +779,7 @@
         'Updated ' + new Date(DATA.updated).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
       buildNav();
       buildTable();
+      buildLeague();
       const fromHash = Number((location.hash.match(/gw=(\d+)/) ?? [])[1]);
       await renderGW(fromHash >= 1 && fromHash <= DATA.maxGW ? fromHash : DATA.maxGW);
     } catch (err) {

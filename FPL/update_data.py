@@ -92,7 +92,8 @@ def main():
     ids = [t["entry"] for t in teams]
     meta = {str(t["entry"]): {"team": t["entry_name"], "manager": t["player_name"]} for t in teams}
 
-    histories = dict(zip(ids, pmap(lambda i: get(f"entry/{i}/history/")["current"], ids)))
+    full_history = dict(zip(ids, pmap(lambda i: get(f"entry/{i}/history/"), ids)))
+    histories = {i: h["current"] for i, h in full_history.items()}
     max_gw = max((e["event"] for h in histories.values() for e in h), default=0)
 
     def gw_points(i, n):
@@ -195,6 +196,20 @@ def main():
         "playerName": player_name,
         "playerInfo": player_info,
         "meta": meta,
+        # league table as FPL reports it
+        "standings": [
+            {"entry": t["entry"], "rank": t["rank"], "total": t["total"], "eventTotal": t["event_total"]}
+            for t in teams
+        ],
+        # chips each manager has played, and the windows in which each chip can be played
+        "chipsUsed": {
+            str(i): [{"name": c["name"], "event": c["event"]} for c in h.get("chips", [])]
+            for i, h in full_history.items()
+        },
+        "chipRules": [
+            {"name": c["name"], "start": c["start_event"], "stop": c["stop_event"]}
+            for c in bootstrap["chips"]
+        ],
         "histories": {
             str(i): [{"event": e["event"], "points": e["points"]} for e in h]
             for i, h in histories.items()
