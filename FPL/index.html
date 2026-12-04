@@ -90,7 +90,14 @@
     }
 
     /* ── Gameweek navigator ── */
-    .gw-nav { display: flex; align-items: center; gap: 0.4rem; margin-top: 0.25rem; }
+    .ctl-tile {
+      display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+      padding: 0.55rem 1rem;
+    }
+    .ctl-tile[hidden] { display: none; }
+    .tile-label { font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+    .gw-nav { display: flex; align-items: center; gap: 0.4rem; }
     .gw-nav > button, .gw-picker > button {
       font: inherit; font-size: 0.85rem; font-weight: 600; color: var(--text);
       background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
@@ -140,17 +147,19 @@
     #top-stats {
       display: none;
       grid-template-columns: 1fr 1fr 2fr;
-      grid-template-rows: auto 1fr 1fr;   /* status bar stays compact; stat rows absorb the pitch's extra height */
+      grid-template-rows: auto auto 1fr 1fr;   /* status bar stays compact; stat rows absorb the pitch's extra height */
       gap: 0.75rem;
       margin-bottom: 1.5rem;
     }
     /* 2x2 stat boxes on the left, winner's pitch on the right spanning both rows */
-    #gw-status    { grid-column: 1 / span 2; grid-row: 1; }
-    #card-top3    { grid-column: 1; grid-row: 2; }
-    #card-captain { grid-column: 2; grid-row: 2; }
-    #card-in      { grid-column: 1; grid-row: 3; }
-    #card-out     { grid-column: 2; grid-row: 3; }
-    #card-roster  { grid-column: 3; grid-row: 1 / span 3; }
+    #league-tile  { grid-column: 1;          grid-row: 1; }
+    #gw-tile      { grid-column: 2;          grid-row: 1; }
+    #gw-status    { grid-column: 1 / span 2; grid-row: 2; }
+    #card-top3    { grid-column: 1; grid-row: 3; }
+    #card-captain { grid-column: 2; grid-row: 3; }
+    #card-in      { grid-column: 1; grid-row: 4; }
+    #card-out     { grid-column: 2; grid-row: 4; }
+    #card-roster  { grid-column: 3; grid-row: 1 / span 4; }
 
     /* ── Winner roster (FPL pitch view) ── */
     .roster-head {
@@ -321,6 +330,7 @@
     /* ── Responsive ── */
     @media (max-width: 700px) {
       #top-stats { grid-template-columns: 1fr 1fr; grid-template-rows: none; }
+      #league-tile, #gw-tile { grid-column: auto; grid-row: auto; }
       #gw-status { grid-column: 1 / -1; grid-row: auto; }
       #card-top3, #card-captain, #card-in, #card-out { grid-column: auto; grid-row: auto; }
       #card-roster { grid-column: 1 / -1; grid-row: auto; }
@@ -332,8 +342,7 @@
       th, td { padding: 0.6rem 0.65rem; }
       header h1 { font-size: 1.3rem; }
     }
-      .gw-picker.align-left ul { right: auto; left: 0; }
-    .gw-picker[hidden] { display: none; }
+      .gw-picker[hidden] { display: none; }
   </style>
 </head>
 <body>
@@ -344,25 +353,33 @@
       <h1>FPL League Dashboard</h1>
       <p><span id="league-name">&hellip;</span> &mdash; Gameweek top scorers &nbsp;<span id="updated" style="color:var(--muted);font-size:0.75rem"></span></p>
     </div>
-    <div class="gw-nav">
-      <div class="gw-picker align-left" id="league-picker" hidden>
+  </header>
+
+  <div id="top-stats">
+    <div class="ctl-tile" id="league-tile" hidden>
+      <span class="tile-label">League</span>
+      <div class="gw-picker" id="league-picker">
         <button type="button" id="league-btn" aria-haspopup="listbox" aria-expanded="false">
           <span class="label">League</span><span class="caret" aria-hidden="true"></span>
         </button>
         <ul id="league-list" role="listbox" aria-label="League" hidden></ul>
       </div>
-      <button type="button" id="gw-prev" aria-label="Previous gameweek">&lsaquo;</button>
-      <div class="gw-picker" id="gw-picker">
-        <button type="button" id="gw-btn" aria-haspopup="listbox" aria-expanded="false">
-          <span class="label">GW</span><span class="caret" aria-hidden="true"></span>
-        </button>
-        <ul id="gw-list" role="listbox" aria-label="Gameweek" hidden></ul>
-      </div>
-      <button type="button" id="gw-next" aria-label="Next gameweek">&rsaquo;</button>
     </div>
-  </header>
 
-  <div id="top-stats">
+    <div class="ctl-tile" id="gw-tile">
+      <span class="tile-label">Gameweek</span>
+      <div class="gw-nav">
+        <button type="button" id="gw-prev" aria-label="Previous gameweek">&lsaquo;</button>
+        <div class="gw-picker" id="gw-picker">
+          <button type="button" id="gw-btn" aria-haspopup="listbox" aria-expanded="false">
+            <span class="label">GW</span><span class="caret" aria-hidden="true"></span>
+          </button>
+          <ul id="gw-list" role="listbox" aria-label="Gameweek" hidden></ul>
+        </div>
+        <button type="button" id="gw-next" aria-label="Next gameweek">&rsaquo;</button>
+      </div>
+    </div>
+
     <div id="gw-status">
       <div class="gw-state" id="gw-part"><span class="dot"></span><span class="txt"></span></div>
       <div class="gw-state" id="match-part"><span class="dot"></span><span class="txt"></span></div>
@@ -839,7 +856,7 @@
       document.getElementById('gw-prev').addEventListener('click', () => selectGW(SELECTED - 1));
       document.getElementById('gw-next').addEventListener('click', () => selectGW(SELECTED + 1));
       leaguePicker.fill(LEAGUES.map(l => ({ value: l.id, label: l.name })));
-      document.getElementById('league-picker').hidden = LEAGUES.length < 2;
+      document.getElementById('league-tile').hidden = LEAGUES.length < 2;
 
       // #league=<id>&gw=<n> deep link (both optional)
       const hash = new URLSearchParams(location.hash.slice(1));
