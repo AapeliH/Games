@@ -47,12 +47,13 @@ jobs:
       - name: Commit if changed
         if: steps.gate.outputs.run == 'true'
         run: |
-          # update_data.py leaves the file untouched when nothing changed
-          if git diff --quiet -- FPL/data.json; then
+          # update_data.py leaves files untouched when nothing changed; new gameweek
+          # files are untracked, so check porcelain status rather than git diff
+          if [ -z "$(git status --porcelain -- FPL/data.json FPL/data)" ]; then
             echo "No changes"; exit 0
           fi
           git config user.name  "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add FPL/data.json
+          git add FPL/data.json FPL/data
           git commit -m "chore(fpl): update data"
           git push

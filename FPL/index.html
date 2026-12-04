@@ -89,6 +89,17 @@
       background: #fff;
     }
 
+    /* ── Gameweek navigator ── */
+    .gw-nav { display: flex; align-items: center; gap: 0.4rem; margin-top: 0.25rem; }
+    .gw-nav button, .gw-nav select {
+      font: inherit; font-size: 0.85rem; font-weight: 600; color: var(--text);
+      background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+      padding: 0.4rem 0.7rem; cursor: pointer;
+    }
+    .gw-nav button { min-width: 2.2rem; font-size: 1.05rem; line-height: 1; }
+    .gw-nav button:hover:not(:disabled), .gw-nav select:hover { border-color: var(--purple); }
+    .gw-nav button:disabled { opacity: 0.35; cursor: default; }
+
     /* ── GW status tile ── */
     #gw-status {
       display: none; align-items: center; justify-content: space-between; gap: 1rem;
@@ -231,7 +242,9 @@
       font-size: 0.75rem; text-transform: uppercase;
       letter-spacing: 0.05em; white-space: nowrap;
     }
-    tbody tr { border-bottom: 1px solid var(--border); transition: background 0.15s; }
+    tbody tr { border-bottom: 1px solid var(--border); transition: background 0.15s; cursor: pointer; }
+    tbody tr.selected td:first-child { box-shadow: inset 3px 0 0 var(--purple); }
+    tbody tr.selected { background: #1d2230; }
     tbody tr:hover { background: var(--surface); }
     tbody tr.winner-row { background: var(--winner); }
     tbody tr.winner-row:hover { background: #203027; }
@@ -285,6 +298,11 @@
       <h1>FPL League Dashboard</h1>
       <p>League 1130463 &mdash; Gameweek top scorers &nbsp;<span id="updated" style="color:var(--muted);font-size:0.75rem"></span></p>
     </div>
+    <div class="gw-nav">
+      <button type="button" id="gw-prev" aria-label="Previous gameweek">&lsaquo;</button>
+      <select id="gw-select" aria-label="Gameweek"></select>
+      <button type="button" id="gw-next" aria-label="Next gameweek">&rsaquo;</button>
+    </div>
   </header>
 
   <div id="top-stats">
@@ -333,31 +351,24 @@
   const $tableW     = document.getElementById('table-wrap');
   const $topStat    = document.getElementById('top-stats');
 
-  function resetUI() {
-    $errBox.style.display  = 'none';
-    $topStat.style.display = 'none';
-    $tableW.style.display  = 'none';
-    $tbody.innerHTML       = '';
-    // clear stat card content (keep titles)
-    ['card-top3','card-captain','card-in','card-out','card-roster'].forEach(id => {
-      const card = document.getElementById(id);
-      Array.from(card.children).forEach(el => {
+  // Per-gameweek data lives in data/gw<N>.json (refreshed by .github/workflows/update-fpl.yml)
+  const gwCache = {};
+  async function loadJSON(url) {
+    const r = await fetch(url, { cache: 'no-cache' });
+    if (!r.ok) throw new Error(`HTTP ${r.status} — ${url}`);
+    return r.json();
+  }
+  async function loadGW(n) {
+    return gwCache[n] ?? (gwCache[n] = await loadJSON(`data/gw${n}.json`));
+  }
+
+  function clearCards() {
+    ['card-top3','card-captain','card-in','card-out'].forEach(id => {
+      Array.from(document.getElementById(id).children).forEach(el => {
         if (!el.classList.contains('card-title')) el.remove();
       });
     });
-    document.getElementById('gw-label').textContent = '—';
-  }
-
-  function reload() {
-    resetUI();
-    main();
-  }
-
-  // data.json is refreshed daily by .github/workflows/update-fpl.yml
-  async function loadData() {
-    const r = await fetch('data.json', { cache: 'no-cache' });
-    if (!r.ok) throw new Error(`HTTP ${r.status} — data.json`);
-    return r.json();
+    document.getElementById('card-roster').innerHTML = '';
   }
 
   /* ── Render helpers ── */
@@ -407,7 +418,7 @@
   }
 
   function renderStatus(data) {
-    const st = data.gwStatus;
+    const st = data.status;
     if (!st) return;                       // older data.json without status flags
     const total = st.matchesTotal ?? 0, done = st.matchesFinished ?? 0;
     const matchesDone = total > 0 && done >= total;
@@ -419,17 +430,17 @@
       el.className = 'gw-state ' + (isDone ? 'done' : 'live');
       el.querySelector('.txt').textContent = text;
     };
-    set('gw-part',    `GW ${data.maxGW}: ${st.dataChecked ? 'Finished' : 'Live'}`, st.dataChecked);
+    set('gw-part',    `GW ${data.gw}: ${st.dataChecked ? 'Finished' : 'Live'}`, st.dataChecked);
     set('match-part', `Matches: ${matchLabel}${total ? ` ${done}/${total}` : ''}`, matchesDone);
     document.getElementById('gw-status').style.display = 'flex';
   }
 
   function renderRoster(data, idx = 0) {
     const winners = data.winners ?? (data.winner ? [data.winner] : []);
-    const w = winners[idx];
-    if (!w) return;
     const card = document.getElementById('card-roster');
     card.innerHTML = '';
+    const w = winners[idx];
+    if (!w) return;
     const m = data.meta[w.entry] ?? {};
 
     const picks = [...w.picks].sort((a, b) => a.position - b.position);
@@ -484,116 +495,155 @@
     card.append(head, pitch, benchEl);
   }
 
+  let DATA, SELECTED, loadToken = 0;
+
+  function showError(err) {
+    console.error(err);
+    $errBox.innerHTML = `
+      <strong>Failed to load data</strong>
+      Error: <code>${esc(err.message)}</code>
+      <br><button class="retry-btn" onclick="location.reload()">Retry</button>`;
+    $errBox.style.display = 'block';
+  }
+
+  const nameOf = id => DATA.playerName[id] ?? `#${id}`;
+  const top3 = obj => Object.entries(obj).sort((a, b) => b[1] - a[1]).slice(0, 3)
+    .map(([name, count]) => ({ name, count }));
+
+  function renderTop3(n) {
+    const ids = Object.keys(DATA.meta);
+    const scores = ids
+      .map(id => {
+        const row = (DATA.histories[id] ?? []).find(e => e.event === n);
+        return row ? { id, pts: row.points } : null;
+      })
+      .filter(Boolean)
+      .sort((a, b) => b.pts - a.pts);
+    // Ties share a rank (1, 1, 3); show everyone ranked in the top 3
+    scores.forEach(s => { s.rank = scores.findIndex(x => x.pts === s.pts) + 1; });
+    const $c3 = document.getElementById('card-top3');
+    scores.filter(s => s.rank <= 3)
+      .forEach(s => $c3.appendChild(podiumRow(s.rank, DATA.meta[s.id]?.manager ?? '—', s.pts)));
+  }
+
+  function renderCaptains(view) {
+    const count = {};
+    Object.values(view.captains ?? {}).forEach(([cap]) => {
+      count[nameOf(cap)] = (count[nameOf(cap)] ?? 0) + 1;
+    });
+    playerRows(top3(count), Object.keys(DATA.meta).length)
+      .forEach(el => document.getElementById('card-captain').appendChild(el));
+  }
+
+  function renderTransfers(view) {
+    const tin = {}, tout = {};
+    Object.values(view.transfers ?? {}).forEach(list => list.forEach(([i, o]) => {
+      tin[nameOf(i)]  = (tin[nameOf(i)]  ?? 0) + 1;
+      tout[nameOf(o)] = (tout[nameOf(o)] ?? 0) + 1;
+    }));
+    const total = Object.keys(DATA.meta).length;
+    playerRows(top3(tin),  total).forEach(el => document.getElementById('card-in').appendChild(el));
+    playerRows(top3(tout), total).forEach(el => document.getElementById('card-out').appendChild(el));
+  }
+
+  // Select a gameweek and (re)render everything that depends on it
+  async function renderGW(n) {
+    const token = ++loadToken;
+    SELECTED = n;
+    syncNav();
+    try {
+      const gw = await loadGW(n);
+      if (token !== loadToken) return;          // a newer selection superseded this one
+      const view = { ...DATA, ...gw };          // adds status, captains, transfers, chips, winners
+      $errBox.style.display = 'none';
+      clearCards();
+      document.getElementById('gw-label').textContent = n;
+      renderTop3(n);
+      renderCaptains(view);
+      renderTransfers(view);
+      renderStatus(view);
+      renderRoster(view);
+      $topStat.style.display = 'grid';
+    } catch (err) {
+      if (token === loadToken) showError(err);
+    }
+  }
+
+  function selectGW(n, { scroll = false } = {}) {
+    if (n < 1 || n > DATA.maxGW) return;
+    history.replaceState(null, '', n === DATA.maxGW ? location.pathname : `#gw=${n}`);
+    renderGW(n);
+    if (scroll) window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function syncNav() {
+    document.getElementById('gw-select').value = SELECTED;
+    document.getElementById('gw-prev').disabled = SELECTED <= 1;
+    document.getElementById('gw-next').disabled = SELECTED >= DATA.maxGW;
+    document.querySelectorAll('#tbody tr').forEach(tr =>
+      tr.classList.toggle('selected', Number(tr.dataset.gw) === SELECTED));
+  }
+
+  function buildNav() {
+    const sel = document.getElementById('gw-select');
+    for (let gw = DATA.maxGW; gw >= 1; gw--) sel.add(new Option(`GW ${gw}`, gw));
+    sel.addEventListener('change', () => selectGW(Number(sel.value)));
+    document.getElementById('gw-prev').addEventListener('click', () => selectGW(SELECTED - 1));
+    document.getElementById('gw-next').addEventListener('click', () => selectGW(SELECTED + 1));
+  }
+
+  // GW winners table (ties = joint winners), newest first; click a row to open that gameweek
+  function buildTable() {
+    const ids = Object.keys(DATA.meta), histories = DATA.histories, meta = DATA.meta;
+    const gwWinners = [];
+    for (let gw = 1; gw <= DATA.maxGW; gw++) {   // only gameweeks that exist so far
+      let topPts = -1, entries = [];
+      ids.forEach(id => {
+        const row = (histories[id] ?? []).find(e => e.event === gw);
+        if (!row) return;
+        if (row.points > topPts) { topPts = row.points; entries = [id]; }
+        else if (row.points === topPts) entries.push(id);
+      });
+      gwWinners.push({ gw, entries, pts: topPts });
+    }
+
+    const winCount = {};
+    gwWinners.forEach(({ entries }) => entries.forEach(id => {
+      winCount[id] = (winCount[id] ?? 0) + 1;
+    }));
+
+    [...gwWinners].reverse().forEach(({ gw, entries, pts }) => {
+      const tr = document.createElement('tr');
+      tr.dataset.gw = gw;
+      tr.title = `Show GW ${gw}`;
+      if (entries.length) tr.classList.add('winner-row');
+      const dash = '<span style="color:var(--muted)">—</span>';
+      const lines = fn => entries.map(id => `<div>${fn(id)}</div>`).join('');
+      tr.innerHTML = `
+        <td class="gw-cell">${gw}</td>
+        <td>${entries.length ? lines(id => {
+          const wins = winCount[id] ?? 0;
+          return `${esc(meta[id]?.manager ?? '—')}${wins > 1 ? `<span class="badge">${wins} wins</span>` : ''}`;
+        }) : dash}</td>
+        <td>${entries.length ? lines(id => esc(meta[id]?.team ?? '—')) : dash}</td>
+        <td style="text-align:right">${pts >= 0 ? `<span class="pts-cell">${pts}</span>` : dash}</td>`;
+      tr.addEventListener('click', () => selectGW(gw, { scroll: true }));
+      $tbody.appendChild(tr);
+    });
+    $tableW.style.display = 'block';
+  }
+
   async function main() {
     try {
-
-      const data       = await loadData();
-      const playerName = data.playerName;
-      const meta       = data.meta;
-      const histories  = data.histories;
-      const picks      = data.picks;
-      const transfers  = data.transfers;
-      const maxGW      = data.maxGW;
-      const ids        = Object.keys(meta);
-
-      const upd = new Date(data.updated);
+      DATA = await loadJSON('data.json');
       document.getElementById('updated').textContent =
-        'Updated ' + upd.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
-
-
-      // ── Top 3 last GW ──
-      const gwScores = ids
-        .map(id => {
-          const row = (histories[id] ?? []).find(e => e.event === maxGW);
-          return row ? { id, pts: row.points } : null;
-        })
-        .filter(Boolean)
-        .sort((a, b) => b.pts - a.pts);
-      // Ties share a rank (1, 1, 3); show everyone ranked in the top 3
-      gwScores.forEach((s, i) => { s.rank = gwScores.findIndex(x => x.pts === s.pts) + 1; });
-      const podium = gwScores.filter(s => s.rank <= 3);
-
-      const $c3 = document.getElementById('card-top3');
-      document.getElementById('gw-label').textContent = maxGW;
-      podium.forEach(s => $c3.appendChild(podiumRow(s.rank, meta[s.id]?.manager ?? '—', s.pts)));
-
-      // ── Most captained ──
-      const captainCount = {};
-      ids.forEach(id => {
-        const cap = (picks[id] ?? []).find(p => p.is_captain || p.multiplier >= 2);
-        if (!cap) return;
-        const name = playerName[cap.element] ?? `#${cap.element}`;
-        captainCount[name] = (captainCount[name] ?? 0) + 1;
-      });
-      const captains = Object.entries(captainCount).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([name,count])=>({name,count}));
-      playerRows(captains, ids.length).forEach(el => document.getElementById('card-captain').appendChild(el));
-
-      // ── Transfers in / out ──
-      const transIn = {}, transOut = {};
-      ids.forEach(id => {
-        (transfers[id] ?? []).forEach(t => {
-          if (t.event !== maxGW) return;
-          const nameIn  = playerName[t.element_in]  ?? `#${t.element_in}`;
-          const nameOut = playerName[t.element_out] ?? `#${t.element_out}`;
-          transIn[nameIn]   = (transIn[nameIn]   ?? 0) + 1;
-          transOut[nameOut] = (transOut[nameOut] ?? 0) + 1;
-        });
-      });
-      const topIn  = Object.entries(transIn).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([n,c])=>({name:n,count:c}));
-      const topOut = Object.entries(transOut).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([n,c])=>({name:n,count:c}));
-      playerRows(topIn,  ids.length).forEach(el => document.getElementById('card-in').appendChild(el));
-      playerRows(topOut, ids.length).forEach(el => document.getElementById('card-out').appendChild(el));
-
-      // ── Winner's team (FPL pitch view) ──
-      renderStatus(data);
-      renderRoster(data);
-
-      $topStat.style.display = 'grid';
-
-      // ── GW winners table (ties = joint winners) ──
-      const gwWinners = [];
-      for (let gw = 1; gw <= maxGW; gw++) {   // only gameweeks that exist so far
-        let topPts = -1, entries = [];
-        ids.forEach(id => {
-          const row = (histories[id] ?? []).find(e => e.event === gw);
-          if (!row) return;
-          if (row.points > topPts) { topPts = row.points; entries = [id]; }
-          else if (row.points === topPts) entries.push(id);
-        });
-        gwWinners.push({ gw, entries, pts: topPts });
-      }
-
-      const winCount = {};
-      gwWinners.forEach(({ entries }) => entries.forEach(id => {
-        winCount[id] = (winCount[id] ?? 0) + 1;
-      }));
-
-      // Newest gameweek first
-      [...gwWinners].reverse().forEach(({ gw, entries, pts }) => {
-        const tr = document.createElement('tr');
-        if (entries.length) tr.classList.add('winner-row');
-        const dash = '<span style="color:var(--muted)">—</span>';
-        const lines = fn => entries.map(id => `<div>${fn(id)}</div>`).join('');
-        tr.innerHTML = `
-          <td class="gw-cell">${gw}</td>
-          <td>${entries.length ? lines(id => {
-            const wins = winCount[id] ?? 0;
-            return `${esc(meta[id]?.manager ?? '—')}${wins > 1 ? `<span class="badge">${wins} wins</span>` : ''}`;
-          }) : dash}</td>
-          <td>${entries.length ? lines(id => esc(meta[id]?.team ?? '—')) : dash}</td>
-          <td style="text-align:right">${pts >= 0 ? `<span class="pts-cell">${pts}</span>` : dash}</td>`;
-        $tbody.appendChild(tr);
-      });
-
-      $tableW.style.display = 'block';
-
+        'Updated ' + new Date(DATA.updated).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+      buildNav();
+      buildTable();
+      const fromHash = Number((location.hash.match(/gw=(\d+)/) ?? [])[1]);
+      await renderGW(fromHash >= 1 && fromHash <= DATA.maxGW ? fromHash : DATA.maxGW);
     } catch (err) {
-      console.error(err);
-      $errBox.innerHTML = `
-        <strong>Failed to load data</strong>
-        Error: <code>${err.message}</code>
-        <br><button class="retry-btn" onclick="reload()">Retry</button>`;
-      $errBox.style.display = 'block';
+      showError(err);
     }
   }
 
