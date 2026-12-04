@@ -231,14 +231,7 @@
   <header>
     <div>
       <h1>FPL League Dashboard</h1>
-      <p>League 1130463 &mdash; Gameweek top scorers &nbsp;<span style="color:var(--border);font-size:0.75rem">v2026-09-02-1846</span></p>
-    </div>
-    <div class="proxy-toggle">
-      <label for="proxy-switch">Proxy</label>
-      <label class="toggle-track">
-        <input type="checkbox" id="proxy-switch" checked />
-        <span class="toggle-thumb"></span>
-      </label>
+      <p>League 1130463 &mdash; Gameweek top scorers &nbsp;<span id="updated" style="color:var(--muted);font-size:0.75rem"></span></p>
     </div>
   </header>
 
@@ -282,8 +275,6 @@
 </div>
 <script>
   const LEAGUE_ID = 1130463;
-  const BATCH     = 8;
-  const PROXY_URL = 'https://api.allorigins.win/raw?url=';
 
   const $status     = document.getElementById('status-text');
   const $bar        = document.getElementById('progress-bar');
@@ -292,11 +283,6 @@
   const $tableW     = document.getElementById('table-wrap');
   const $topStat    = document.getElementById('top-stats');
   const $spinner    = document.getElementById('spinner');
-  const $proxySwitch = document.getElementById('proxy-switch');
-
-  $proxySwitch.addEventListener('change', reload);
-
-  function useProxy() { return $proxySwitch.checked; }
 
   function setProgress(pct, text) {
     $bar.style.width = pct + '%';
@@ -325,23 +311,11 @@
     main();
   }
 
-  async function apiFetch(path) {
-    const base = 'https://fantasy.premierleague.com/api/' + path;
-    const url  = useProxy() ? PROXY_URL + encodeURIComponent(base) : base;
-    const r = await fetch(url);
-    if (!r.ok) throw new Error(`HTTP ${r.status} — ${path}`);
+  // data.json is refreshed daily by .github/workflows/update-fpl.yml
+  async function loadData() {
+    const r = await fetch('data.json', { cache: 'no-cache' });
+    if (!r.ok) throw new Error(`HTTP ${r.status} — data.json`);
     return r.json();
-  }
-
-  async function fetchAllTeams(leagueId) {
-    let page = 1, teams = [], hasNext = true;
-    while (hasNext) {
-      const d = await apiFetch(`leagues-classic/${leagueId}/standings/?page_standings=${page}`);
-      teams.push(...d.standings.results);
-      hasNext = d.standings.has_next;
-      page++;
-    }
-    return teams;
   }
 
   /* ── Render helpers ── */
@@ -373,53 +347,20 @@
 
   async function main() {
     try {
-      setProgress(5, 'Fetching league standings…');
+      setProgress(30, 'Loading data…');
 
-      const [bootstrap, teams] = await Promise.all([
-        apiFetch('bootstrap-static/'),
-        fetchAllTeams(LEAGUE_ID)
-      ]);
+      const data       = await loadData();
+      const playerName = data.playerName;
+      const meta       = data.meta;
+      const histories  = data.histories;
+      const picks      = data.picks;
+      const transfers  = data.transfers;
+      const maxGW      = data.maxGW;
+      const ids        = Object.keys(meta);
 
-      const playerName = {};
-      bootstrap.elements.forEach(p => { playerName[p.id] = p.web_name; });
-
-      const ids = teams.map(t => t.entry);
-      const meta = {};
-      teams.forEach(t => { meta[t.entry] = { team: t.entry_name, manager: t.player_name }; });
-
-      setProgress(15, `${teams.length} teams found — loading histories…`);
-
-      // ── Phase 1: histories ──
-      const histories = {};
-      for (let i = 0; i < ids.length; i += BATCH) {
-        const slice = ids.slice(i, i + BATCH);
-        const res = await Promise.all(
-          slice.map(id => apiFetch(`entry/${id}/history/`).then(d => ({ id, data: d.current })).catch(() => ({ id, data: [] })))
-        );
-        res.forEach(r => { histories[r.id] = r.data; });
-        setProgress(15 + Math.round(((i + slice.length) / ids.length) * 40), `Histories: ${Math.min(i + BATCH, ids.length)}/${ids.length}`);
-      }
-
-      let maxGW = 0;
-      Object.values(histories).forEach(h => {
-        (h ?? []).forEach(e => { if (e.event > maxGW) maxGW = e.event; });
-      });
-
-      setProgress(57, `GW${maxGW} found — loading picks & transfers…`);
-
-      // ── Phase 2: picks + transfers ──
-      const picks = {}, transfers = {};
-      for (let i = 0; i < ids.length; i += BATCH) {
-        const slice = ids.slice(i, i + BATCH);
-        const res = await Promise.all(slice.map(id =>
-          Promise.all([
-            apiFetch(`entry/${id}/event/${maxGW}/picks/`).catch(() => null),
-            apiFetch(`entry/${id}/transfers/`).catch(() => [])
-          ]).then(([p, t]) => ({ id, picks: p?.picks ?? [], transfers: t }))
-        ));
-        res.forEach(r => { picks[r.id] = r.picks; transfers[r.id] = r.transfers; });
-        setProgress(57 + Math.round(((i + slice.length) / ids.length) * 30), `Picks & transfers: ${Math.min(i + BATCH, ids.length)}/${ids.length}`);
-      }
+      const upd = new Date(data.updated);
+      document.getElementById('updated').textContent =
+        'Updated ' + upd.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
 
       setProgress(89, 'Building stats…');
 
