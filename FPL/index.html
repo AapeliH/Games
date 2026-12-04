@@ -162,10 +162,6 @@
       margin-top: 0.6rem; padding: 0.75rem 0.5rem;
       background: var(--bg); border-radius: 10px;
     }
-    .bench-label {
-      font-size: 0.65rem; font-weight: 700; text-transform: uppercase;
-      letter-spacing: 0.06em; color: var(--muted); text-align: center; margin-top: 0.75rem;
-    }
     .pl { width: 64px; text-align: center; position: relative; }
     .pl .shirt { width: 40px; height: 40px; display: block; margin: 0 auto; object-fit: contain; }
     .pl .shirt-fallback {
@@ -320,9 +316,7 @@
     <div class="stat-card" id="card-out">
       <div class="card-title">Top Transfers Out</div>
     </div>
-    <div class="stat-card" id="card-roster">
-      <div class="card-title">GW <span class="roster-gw">—</span> Winner's Team</div>
-    </div>
+    <div class="stat-card" id="card-roster"></div>
   </div>
 
   <div id="table-wrap">
@@ -436,7 +430,6 @@
   function renderRoster(data) {
     const w = data.winner;
     const card = document.getElementById('card-roster');
-    card.querySelector('.roster-gw').textContent = data.maxGW;
     const m = data.meta[w.entry] ?? {};
 
     const picks = [...w.picks].sort((a, b) => a.position - b.position);
@@ -470,14 +463,11 @@
     pitch.innerHTML = rows.map(r =>
       `<div class="pitch-row">${r.map(p => playerCard(p, data)).join('')}</div>`).join('');
 
-    const label = document.createElement('div');
-    label.className = 'bench-label';
-    label.textContent = `Bench · ${w.benchPoints} pts`;
     const benchEl = document.createElement('div');
     benchEl.className = 'bench';
     benchEl.innerHTML = bench.map(p => playerCard(p, data)).join('');
 
-    card.append(head, pitch, label, benchEl);
+    card.append(head, pitch, benchEl);
   }
 
   async function main() {
