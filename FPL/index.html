@@ -526,13 +526,13 @@
 
       // ── GW winners table ──
       const gwWinners = [];
-      for (let gw = 1; gw <= 38; gw++) {
+      for (let gw = 1; gw <= maxGW; gw++) {   // only gameweeks that exist so far
         let topPts = -1, topEntry = null;
         ids.forEach(id => {
           const row = (histories[id] ?? []).find(e => e.event === gw);
           if (row && row.points > topPts) { topPts = row.points; topEntry = id; }
         });
-        gwWinners.push({ gw, entryId: topEntry, pts: topPts, played: gw <= maxGW });
+        gwWinners.push({ gw, entryId: topEntry, pts: topPts, played: true });
       }
 
       const winCount = {};
@@ -541,7 +541,8 @@
         winCount[entryId] = (winCount[entryId] ?? 0) + 1;
       });
 
-      gwWinners.forEach(({ gw, entryId, pts, played }) => {
+      // Newest gameweek first
+      [...gwWinners].reverse().forEach(({ gw, entryId, pts, played }) => {
         const tr = document.createElement('tr');
         if (entryId && played) tr.classList.add('winner-row');
         const m    = entryId ? meta[entryId] : null;
