@@ -2,8 +2,10 @@ name: Update FPL data
 
 on:
   schedule:
-    - cron: "0 6 * * *"   # daily 06:00 UTC
-  workflow_dispatch:       # manual run from the Actions tab
+    # Cron is UTC only. These are every UTC hour that can match a Helsinki slot in
+    # either summer or winter time; the "Check Helsinki time" step filters the rest.
+    - cron: "0 11-16,18,19,21,22 * * *"
+  workflow_dispatch:       # manual run from the Actions tab (always runs)
 
 permissions:
   contents: write
@@ -16,16 +18,34 @@ jobs:
   update:
     runs-on: ubuntu-latest
     steps:
+      - name: Check Helsinki time
+        id: gate
+        run: |
+          # Slots (Europe/Helsinki): daily 00 and 21; Sat/Sun 14, 16 and 18.
+          H=$(TZ=Europe/Helsinki date +%-H)
+          D=$(TZ=Europe/Helsinki date +%u)   # 1=Mon ... 6=Sat, 7=Sun
+          run=false
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then run=true
+          elif [ "$H" = 0 ] || [ "$H" = 21 ]; then run=true
+          elif { [ "$D" = 6 ] || [ "$D" = 7 ]; } && { [ "$H" = 14 ] || [ "$H" = 16 ] || [ "$H" = 18 ]; }; then run=true
+          fi
+          echo "Helsinki hour=$H weekday=$D -> run=$run"
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+
       - uses: actions/checkout@v4
+        if: steps.gate.outputs.run == 'true'
 
       - uses: actions/setup-python@v5
+        if: steps.gate.outputs.run == 'true'
         with:
           python-version: "3.12"
 
       - name: Fetch FPL data
+        if: steps.gate.outputs.run == 'true'
         run: python FPL/update_data.py
 
       - name: Commit if changed
+        if: steps.gate.outputs.run == 'true'
         run: |
           # update_data.py leaves the file untouched when nothing changed
           if git diff --quiet -- FPL/data.json; then
