@@ -1,14 +1,18 @@
 #!/usr/bin/env python3
 """Fetch FPL league data server-side.
 
-Writes:
-  FPL/data.json        shared data: managers, player names, every manager's points per gameweek
-  FPL/data/gw<N>.json  per-gameweek detail: captains, transfers, chips, winners' rosters, status
+Writes, under FPL/data/:
+  leagues.json           the leagues the page offers (id + name)
+  players.json           shared by all leagues: player names, club codes, chip rules
+  <league>/league.json   managers, standings, points per gameweek, chips played
+  <league>/gw<N>.json    per-gameweek detail: captains, transfers, chips, winners' rosters, status
 
 A gameweek file is rebuilt until FPL has locked the gameweek's points (data_checked);
 after that it is frozen and never fetched again. Missing gameweeks are backfilled.
 
-Run daily by .github/workflows/update-fpl.yml. Standard library only.
+To add a league, append its id to LEAGUE_IDS. The first one is the page's default.
+
+Run on a schedule by .github/workflows/update-fpl.yml. Standard library only.
 """
 import json
 import sys
@@ -18,22 +22,25 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
 
-LEAGUE_ID = 1130463
+LEAGUE_IDS = [1130463, 96638]
 BASE = "https://fantasy.premierleague.com/api/"
-HERE = Path(__file__).parent
-OUT = HERE / "data.json"
-GW_DIR = HERE / "data"
+DATA_DIR = Path(__file__).parent / "data"
 HEADERS = {"User-Agent": "Mozilla/5.0 (fpl-dashboard-updater)"}
 WORKERS = 6
 
+_cache = {}   # one run = one answer per URL, so managers/gameweeks shared by leagues are fetched once
+
 
 def get(path, retries=4):
+    if path in _cache:
+        return _cache[path]
     last = None
     for attempt in range(retries):
         try:
             req = urllib.request.Request(BASE + path, headers=HEADERS)
             with urllib.request.urlopen(req, timeout=30) as r:
-                return json.load(r)
+                _cache[path] = json.load(r)
+                return _cache[path]
         except Exception as e:  # noqa: BLE001
             last = e
             time.sleep(2 * (attempt + 1))
@@ -51,7 +58,8 @@ def write_if_changed(path, data, ignore=()):
         try:
             old = json.loads(path.read_text())
             strip = lambda d: {k: v for k, v in d.items() if k not in ignore}  # noqa: E731
-            if strip(old) == strip(data):
+            old_cmp, new_cmp = (strip(old), strip(data)) if isinstance(data, dict) else (old, data)
+            if old_cmp == new_cmp:
                 return False
         except ValueError:
             pass
@@ -60,8 +68,8 @@ def write_if_changed(path, data, ignore=()):
     return True
 
 
-def gw_is_frozen(n):
-    f = GW_DIR / f"gw{n}.json"
+def gw_is_frozen(league_dir, n):
+    f = league_dir / f"gw{n}.json"
     if not f.exists():
         return False
     try:
@@ -70,24 +78,18 @@ def gw_is_frozen(n):
         return False
 
 
-def main():
+def build_league(league_id, events):
+    out_dir = DATA_DIR / str(league_id)
+
     # Standings (paged)
-    teams, page = [], 1
+    teams, page, name = [], 1, str(league_id)
     while True:
-        d = get(f"leagues-classic/{LEAGUE_ID}/standings/?page_standings={page}")
+        d = get(f"leagues-classic/{league_id}/standings/?page_standings={page}")
+        name = d["league"]["name"]
         teams += d["standings"]["results"]
         if not d["standings"]["has_next"]:
             break
         page += 1
-
-    # If the game is mid-update FPL answers 503; get() raises, the job fails and old files stay.
-    bootstrap = get("bootstrap-static/")
-    player_name = {str(p["id"]): p["web_name"] for p in bootstrap["elements"]}
-    team_code = {t["id"]: t["code"] for t in bootstrap["teams"]}
-    player_info = {  # element_type (1 GK, 2 DEF, 3 MID, 4 FWD), club code for the shirt image
-        str(p["id"]): [p["element_type"], team_code.get(p["team"])] for p in bootstrap["elements"]
-    }
-    events = {e["id"]: e for e in bootstrap["events"]}
 
     ids = [t["entry"] for t in teams]
     meta = {str(t["entry"]): {"team": t["entry_name"], "manager": t["player_name"]} for t in teams}
@@ -100,8 +102,9 @@ def main():
         return next((e["points"] for e in histories[i] if e["event"] == n), None)
 
     # ── Per-gameweek detail files ──────────────────────────────────────────
-    todo = [n for n in range(1, max_gw + 1) if not gw_is_frozen(n)]
-    print(f"GW1-{max_gw}: {len(todo)} to build ({', '.join(map(str, todo)) or 'none'})")
+    todo = [n for n in range(1, max_gw + 1) if not gw_is_frozen(out_dir, n)]
+    print(f"[{league_id}] {name}: {len(ids)} managers, GW1-{max_gw}, "
+          f"{len(todo)} to build ({', '.join(map(str, todo)) or 'none'})")
 
     if todo:
         transfers_all = dict(zip(ids, pmap(lambda i: get(f"entry/{i}/transfers/"), ids)))
@@ -185,31 +188,26 @@ def main():
             "chips": chips,
             "winners": winners,
         }
-        changed = write_if_changed(GW_DIR / f"gw{n}.json", gw)
+        changed = write_if_changed(out_dir / f"gw{n}.json", gw)
         print(f"  GW{n}: {'written' if changed else 'unchanged'}")
 
-    # ── Shared index file ──────────────────────────────────────────────────
+    # ── League file ────────────────────────────────────────────────────────
     data = {
         "updated": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "leagueId": LEAGUE_ID,
+        "leagueId": league_id,
+        "name": name,
         "maxGW": max_gw,
-        "playerName": player_name,
-        "playerInfo": player_info,
         "meta": meta,
         # league table as FPL reports it
         "standings": [
             {"entry": t["entry"], "rank": t["rank"], "total": t["total"], "eventTotal": t["event_total"]}
             for t in teams
         ],
-        # chips each manager has played, and the windows in which each chip can be played
+        # chips each manager has played
         "chipsUsed": {
             str(i): [{"name": c["name"], "event": c["event"]} for c in h.get("chips", [])]
             for i, h in full_history.items()
         },
-        "chipRules": [
-            {"name": c["name"], "start": c["start_event"], "stop": c["stop_event"]}
-            for c in bootstrap["chips"]
-        ],
         "histories": {
             str(i): [
                 {"event": e["event"], "points": e["points"], "cost": e.get("event_transfers_cost", 0)}
@@ -218,8 +216,34 @@ def main():
             for i, h in histories.items()
         },
     }
-    changed = write_if_changed(OUT, data, ignore=("updated",))
-    print(f"data.json: {'written' if changed else 'unchanged'} — {len(ids)} teams, GW{max_gw}")
+    changed = write_if_changed(out_dir / "league.json", data, ignore=("updated",))
+    print(f"  league.json: {'written' if changed else 'unchanged'}")
+    return {"id": league_id, "name": name}
+
+
+def main():
+    # If the game is mid-update FPL answers 503; get() raises, the job fails and old files stay.
+    bootstrap = get("bootstrap-static/")
+    team_code = {t["id"]: t["code"] for t in bootstrap["teams"]}
+    players = {
+        "playerName": {str(p["id"]): p["web_name"] for p in bootstrap["elements"]},
+        # element_type (1 GK, 2 DEF, 3 MID, 4 FWD), club code for the shirt image
+        "playerInfo": {
+            str(p["id"]): [p["element_type"], team_code.get(p["team"])] for p in bootstrap["elements"]
+        },
+        # windows in which each chip can be played
+        "chipRules": [
+            {"name": c["name"], "start": c["start_event"], "stop": c["stop_event"]}
+            for c in bootstrap["chips"]
+        ],
+    }
+    events = {e["id"]: e for e in bootstrap["events"]}
+
+    leagues = [build_league(lid, events) for lid in LEAGUE_IDS]
+
+    write_if_changed(DATA_DIR / "players.json", players)
+    write_if_changed(DATA_DIR / "leagues.json", leagues)
+    print("done")
 
 
 if __name__ == "__main__":
