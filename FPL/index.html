@@ -91,14 +91,37 @@
 
     /* ── Gameweek navigator ── */
     .gw-nav { display: flex; align-items: center; gap: 0.4rem; margin-top: 0.25rem; }
-    .gw-nav button, .gw-nav select {
+    .gw-nav > button, .gw-picker > button {
       font: inherit; font-size: 0.85rem; font-weight: 600; color: var(--text);
       background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
-      padding: 0.4rem 0.7rem; cursor: pointer;
+      padding: 0.4rem 0.7rem; cursor: pointer; transition: border-color 0.15s;
     }
-    .gw-nav button { min-width: 2.2rem; font-size: 1.05rem; line-height: 1; }
-    .gw-nav button:hover:not(:disabled), .gw-nav select:hover { border-color: var(--purple); }
-    .gw-nav button:disabled { opacity: 0.35; cursor: default; }
+    .gw-nav > button { min-width: 2.2rem; font-size: 1.05rem; line-height: 1; }
+    .gw-nav > button:hover:not(:disabled), .gw-picker > button:hover,
+    .gw-picker > button[aria-expanded="true"] { border-color: var(--purple); }
+    .gw-nav button:focus-visible, #gw-list li:focus-visible { outline: 2px solid var(--purple); outline-offset: 1px; }
+    .gw-nav > button:disabled { opacity: 0.35; cursor: default; }
+
+    .gw-picker { position: relative; }
+    .gw-picker > button { display: flex; align-items: center; gap: 0.6rem; min-width: 5.6rem; justify-content: space-between; }
+    .gw-picker .caret {
+      width: 0; height: 0; border-left: 4px solid transparent; border-right: 4px solid transparent;
+      border-top: 5px solid var(--muted); transition: transform 0.15s;
+    }
+    .gw-picker > button[aria-expanded="true"] .caret { transform: rotate(180deg); }
+    #gw-list {
+      position: absolute; top: calc(100% + 6px); right: 0; z-index: 20;
+      min-width: 100%; max-height: 18rem; overflow-y: auto; list-style: none;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+      padding: 0.3rem; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+    }
+    #gw-list[hidden] { display: none; }
+    #gw-list li {
+      padding: 0.45rem 0.75rem; border-radius: 6px; cursor: pointer;
+      font-size: 0.85rem; font-weight: 600; white-space: nowrap; color: var(--text);
+    }
+    #gw-list li:hover, #gw-list li:focus { background: #1d2230; }
+    #gw-list li[aria-selected="true"] { color: var(--green); box-shadow: inset 3px 0 0 var(--purple); }
 
     /* ── GW status tile ── */
     #gw-status {
@@ -300,7 +323,12 @@
     </div>
     <div class="gw-nav">
       <button type="button" id="gw-prev" aria-label="Previous gameweek">&lsaquo;</button>
-      <select id="gw-select" aria-label="Gameweek"></select>
+      <div class="gw-picker">
+        <button type="button" id="gw-btn" aria-haspopup="listbox" aria-expanded="false">
+          <span id="gw-btn-label">GW</span><span class="caret" aria-hidden="true"></span>
+        </button>
+        <ul id="gw-list" role="listbox" aria-label="Gameweek" hidden></ul>
+      </div>
       <button type="button" id="gw-next" aria-label="Next gameweek">&rsaquo;</button>
     </div>
   </header>
@@ -577,7 +605,9 @@
   }
 
   function syncNav() {
-    document.getElementById('gw-select').value = SELECTED;
+    document.getElementById('gw-btn-label').textContent = `GW ${SELECTED}`;
+    document.querySelectorAll('#gw-list li').forEach(li =>
+      li.setAttribute('aria-selected', String(Number(li.dataset.gw) === SELECTED)));
     document.getElementById('gw-prev').disabled = SELECTED <= 1;
     document.getElementById('gw-next').disabled = SELECTED >= DATA.maxGW;
     document.querySelectorAll('#tbody tr').forEach(tr =>
@@ -585,9 +615,42 @@
   }
 
   function buildNav() {
-    const sel = document.getElementById('gw-select');
-    for (let gw = DATA.maxGW; gw >= 1; gw--) sel.add(new Option(`GW ${gw}`, gw));
-    sel.addEventListener('change', () => selectGW(Number(sel.value)));
+    const btn = document.getElementById('gw-btn'), list = document.getElementById('gw-list');
+    for (let gw = DATA.maxGW; gw >= 1; gw--) {
+      const li = document.createElement('li');
+      li.setAttribute('role', 'option');
+      li.tabIndex = -1;
+      li.dataset.gw = gw;
+      li.textContent = `GW ${gw}`;
+      list.appendChild(li);
+    }
+    const isOpen = () => !list.hidden;
+    const close = (refocus = false) => {
+      list.hidden = true; btn.setAttribute('aria-expanded', 'false');
+      if (refocus) btn.focus();
+    };
+    const open = () => {
+      list.hidden = false; btn.setAttribute('aria-expanded', 'true');
+      const cur = list.querySelector('[aria-selected="true"]') ?? list.firstElementChild;
+      cur.focus(); cur.scrollIntoView({ block: 'nearest' });
+    };
+    btn.addEventListener('click', () => (isOpen() ? close() : open()));
+    btn.addEventListener('keydown', e => {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); open(); }
+    });
+    list.addEventListener('click', e => {
+      const li = e.target.closest('li'); if (!li) return;
+      close(true); selectGW(Number(li.dataset.gw));
+    });
+    list.addEventListener('keydown', e => {
+      const li = e.target.closest('li'); if (!li) return;
+      if (e.key === 'ArrowDown') { e.preventDefault(); li.nextElementSibling?.focus(); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); li.previousElementSibling?.focus(); }
+      else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); close(true); selectGW(Number(li.dataset.gw)); }
+      else if (e.key === 'Escape') { e.preventDefault(); close(true); }
+      else if (e.key === 'Tab') close();
+    });
+    document.addEventListener('click', e => { if (isOpen() && !e.target.closest('.gw-picker')) close(); });
     document.getElementById('gw-prev').addEventListener('click', () => selectGW(SELECTED - 1));
     document.getElementById('gw-next').addEventListener('click', () => selectGW(SELECTED + 1));
   }
