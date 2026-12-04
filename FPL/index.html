@@ -89,39 +89,6 @@
       background: #fff;
     }
 
-    /* ── Status bar ── */
-    #status {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 0.85rem 1rem;
-      font-size: 0.875rem;
-      color: var(--muted);
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-      margin-bottom: 1.5rem;
-    }
-    .spinner {
-      width: 16px; height: 16px;
-      border: 2px solid var(--border);
-      border-top-color: var(--purple);
-      border-radius: 50%;
-      animation: spin 0.75s linear infinite;
-      flex-shrink: 0;
-    }
-    @keyframes spin { to { transform: rotate(360deg); } }
-    #progress-bar-wrap {
-      height: 3px; background: var(--border);
-      border-radius: 99px; overflow: hidden; flex: 1;
-    }
-    #progress-bar {
-      height: 100%; width: 0%;
-      background: linear-gradient(90deg, var(--purple), var(--green));
-      border-radius: 99px;
-      transition: width 0.3s ease;
-    }
-
     /* ── Top stats cards ── */
     #top-stats {
       display: none;
@@ -297,12 +264,6 @@
     </div>
   </header>
 
-  <div id="status">
-    <div class="spinner" id="spinner"></div>
-    <span id="status-text">Initialising&hellip;</span>
-    <div id="progress-bar-wrap"><div id="progress-bar"></div></div>
-  </div>
-
   <div id="top-stats">
     <div class="stat-card" id="card-top3">
       <div class="card-title">GW <span id="gw-label">—</span> Top 3</div>
@@ -339,26 +300,16 @@
 <script>
   const LEAGUE_ID = 1130463;
 
-  const $status     = document.getElementById('status-text');
-  const $bar        = document.getElementById('progress-bar');
   const $tbody      = document.getElementById('tbody');
   const $errBox     = document.getElementById('error-box');
   const $tableW     = document.getElementById('table-wrap');
   const $topStat    = document.getElementById('top-stats');
-  const $spinner    = document.getElementById('spinner');
-
-  function setProgress(pct, text) {
-    $bar.style.width = pct + '%';
-    $status.textContent = text;
-  }
 
   function resetUI() {
     $errBox.style.display  = 'none';
     $topStat.style.display = 'none';
     $tableW.style.display  = 'none';
     $tbody.innerHTML       = '';
-    $bar.style.width       = '0%';
-    $spinner.style.display = '';
     // clear stat card content (keep titles)
     ['card-top3','card-captain','card-in','card-out','card-roster'].forEach(id => {
       const card = document.getElementById(id);
@@ -472,7 +423,6 @@
 
   async function main() {
     try {
-      setProgress(30, 'Loading data…');
 
       const data       = await loadData();
       const playerName = data.playerName;
@@ -487,7 +437,6 @@
       document.getElementById('updated').textContent =
         'Updated ' + upd.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
 
-      setProgress(89, 'Building stats…');
 
       // ── Top 3 last GW ──
       const gwScores = ids
@@ -566,12 +515,9 @@
       });
 
       $tableW.style.display = 'block';
-      setProgress(100, `Done — GW${maxGW} data loaded`);
-      $spinner.style.display = 'none';
 
     } catch (err) {
       console.error(err);
-      $spinner.style.display = 'none';
       $errBox.innerHTML = `
         <strong>Failed to load data</strong>
         Error: <code>${err.message}</code>
