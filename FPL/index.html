@@ -90,13 +90,14 @@
     }
 
     /* ── Gameweek navigator ── */
-    .ctl-tile {
-      display: flex; align-items: center; justify-content: space-between; gap: 1rem;
-      background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
-      padding: 0.55rem 1rem;
-    }
+    /* Two controls on one row, each as wide as the stat box below it (no tile around them) */
+    .ctl-tile { display: flex; align-items: center; }
     .ctl-tile[hidden] { display: none; }
-    .tile-label { font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+    #league-picker, .ctl-tile .gw-nav { width: 100%; }
+    .ctl-tile .gw-nav .gw-picker { flex: 1; min-width: 0; }
+    .ctl-tile .gw-picker, .ctl-tile .gw-picker > button { width: 100%; }
+    .ctl-tile .gw-picker > button { justify-content: space-between; }
+    #league-picker ul { right: auto; left: 0; }
     .gw-nav { display: flex; align-items: center; gap: 0.4rem; }
     .gw-nav > button, .gw-picker > button {
       font: inherit; font-size: 0.85rem; font-weight: 600; color: var(--text);
@@ -357,7 +358,6 @@
 
   <div id="top-stats">
     <div class="ctl-tile" id="league-tile" hidden>
-      <span class="tile-label">League</span>
       <div class="gw-picker" id="league-picker">
         <button type="button" id="league-btn" aria-haspopup="listbox" aria-expanded="false">
           <span class="label">League</span><span class="caret" aria-hidden="true"></span>
@@ -367,7 +367,6 @@
     </div>
 
     <div class="ctl-tile" id="gw-tile">
-      <span class="tile-label">Gameweek</span>
       <div class="gw-nav">
         <button type="button" id="gw-prev" aria-label="Previous gameweek">&lsaquo;</button>
         <div class="gw-picker" id="gw-picker">
