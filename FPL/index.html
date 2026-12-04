@@ -37,7 +37,50 @@
       flex-wrap: wrap;
     }
     header h1 { font-size: 1.6rem; font-weight: 700; color: var(--green); letter-spacing: -0.02em; }
-    header p  { color: var(--muted); font-size: 0.875rem; margin-top: 0.25rem; }
+    header p  { color: var(--muted); font-size: 0.8rem; margin-top: 0.25rem; }
+
+    /* ── Info button + dialog ── */
+    .info-btn {
+      flex-shrink: 0; width: 2rem; height: 2rem; margin-top: 0.15rem;
+      border-radius: 50%; border: 1px solid var(--border); background: var(--surface);
+      color: var(--muted); font: italic 700 1rem Georgia, 'Times New Roman', serif; line-height: 1;
+      cursor: pointer; transition: border-color 0.15s, color 0.15s;
+    }
+    .info-btn:hover, .info-btn:focus-visible { border-color: var(--purple); color: var(--text); outline: none; }
+    #info-dialog {
+      width: min(92vw, 640px); max-height: 85vh; padding: 0; overflow: hidden;
+      margin: auto;            /* the page-wide margin reset would otherwise pin it top-left */
+      background: var(--surface); color: var(--text);
+      border: 1px solid var(--border); border-radius: 12px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+    }
+    #info-dialog[open] { display: flex; flex-direction: column; }
+    #info-dialog::backdrop { background: rgba(5, 6, 10, 0.72); }
+    .info-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+      padding: 0.9rem 1.1rem; border-bottom: 1px solid var(--border);
+    }
+    .info-head h2 { font-size: 1rem; color: var(--green); }
+    .info-close {
+      border: none; background: transparent; color: var(--muted); font-size: 1.5rem; line-height: 1;
+      cursor: pointer; padding: 0 0.25rem;
+    }
+    .info-close:hover, .info-close:focus-visible { color: var(--text); outline: none; }
+    .info-body { overflow-y: auto; padding: 0.9rem 1.1rem 1.2rem; font-size: 0.85rem; line-height: 1.55; }
+    .info-body h3 {
+      font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em;
+      color: var(--muted); margin: 1.1rem 0 0.4rem;
+    }
+    .info-body h3:first-of-type { margin-top: 0.9rem; }
+    .info-body ul { padding-left: 1.1rem; }
+    .info-body li { margin: 0.3rem 0; }
+    .info-body p { margin: 0.4rem 0; }
+    .info-body code { background: var(--bg); padding: 1px 5px; border-radius: 4px; font-size: 0.78rem; }
+    .info-body .chip-demo {
+      display: inline-block; padding: 0 7px; border-radius: 99px; font-size: 0.7rem; font-weight: 700;
+      background: #2a1f4a; color: #c4b5fd;
+    }
+    .info-body .chip-demo.played { background: #10352a; color: var(--green); }
 
     /* ── Proxy toggle ── */
     .proxy-toggle {
@@ -352,9 +395,45 @@
   <header>
     <div>
       <h1>FPL League Dashboard</h1>
-      <p><span id="league-name">&hellip;</span> &mdash; Gameweek top scorers &nbsp;<span id="updated" style="color:var(--muted);font-size:0.75rem"></span></p>
+      <p id="updated"></p>
     </div>
+    <button type="button" class="info-btn" id="info-btn" aria-label="About this page" aria-haspopup="dialog" title="About this page">i</button>
   </header>
+
+  <dialog id="info-dialog" aria-labelledby="info-title">
+    <div class="info-head">
+      <h2 id="info-title">About this dashboard</h2>
+      <button type="button" class="info-close" id="info-close" aria-label="Close">&times;</button>
+    </div>
+    <div class="info-body">
+      <p>A weekly look at your Fantasy Premier League mini-leagues: who won each gameweek, what they played, and where everyone stands. Data comes from the official FPL API.</p>
+
+      <h3>Using the page</h3>
+      <ul>
+        <li><b>League</b> &ndash; the left dropdown switches between leagues.</li>
+        <li><b>Gameweek</b> &ndash; use the arrows or the dropdown, or click a row in <i>Previous weeks&rsquo; winners</i>. Everything on the page follows the week you pick.</li>
+        <li><b>Share a view</b> &ndash; the address bar updates (for example <code>#league=96638&amp;gw=5</code>), so you can copy it to link a league and week.</li>
+      </ul>
+
+      <h3>What you see</h3>
+      <ul>
+        <li><b>Status bar</b> &ndash; <i>GW: Live</i> until FPL has locked the week&rsquo;s points, then <i>GW: Finished</i>. On the right, <i>Matches</i> counts finished fixtures (for example Live 5/10, then Finished 10/10). Points can still change a little after the last match, because bonus points are confirmed later.</li>
+        <li><b>GW Top 3</b> &ndash; the highest scores of the week. Managers on the same score share a rank.</li>
+        <li><b>Most captained / Transfers in / Transfers out</b> &ndash; how many managers in the league made that choice.</li>
+        <li><b>Winner&rsquo;s team</b> &ndash; the week&rsquo;s winner on a pitch, with points per player, <b>C</b> and <b>V</b> armbands and the bench below. A badge shows any chip they played. If managers tie on points they are <i>joint winners</i>: use the buttons above the pitch to see each team (no tie-break is applied).</li>
+        <li><b>Previous weeks&rsquo; winners</b> &ndash; collapsed by default. Click a row to open that week.</li>
+        <li><b>League status</b> &ndash; collapsed by default. The table as it stood <i>after</i> the selected week: rank, that week&rsquo;s points, total points (after transfer hits) and chips. <span class="chip-demo">Purple</span> chips are still available, <span class="chip-demo played">green</span> chips were played that week. Each chip can be used once in GW1&ndash;19 and again in GW20&ndash;38.</li>
+      </ul>
+
+      <h3>How often is the data updated?</h3>
+      <p>Automatically, at these times (Finnish time):</p>
+      <ul>
+        <li>Every day at <b>00:00</b> and <b>21:00</b></li>
+        <li>Saturdays and Sundays also at <b>14:00</b>, <b>16:00</b> and <b>18:00</b></li>
+      </ul>
+      <p>Updates can arrive up to about half an hour late. The <i>Updated</i> time under the title is when the data last actually changed. Scores during a live week are provisional; once the status shows <i>GW: Finished</i> they are final. If the page looks out of date, reload it (Cmd/Ctrl + Shift + R).</p>
+    </div>
+  </dialog>
 
   <div id="top-stats">
     <div class="ctl-tile" id="league-tile" hidden>
@@ -741,7 +820,6 @@
     LEAGUE_ID = id;
     DATA = { ...PLAYERS, ...league };           // shared player data + this league
     const info = LEAGUES.find(l => l.id === id);
-    document.getElementById('league-name').textContent = league.name ?? info?.name ?? id;
     document.getElementById('updated').textContent =
       'Updated ' + new Date(DATA.updated).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
     leaguePicker.select(id, league.name ?? info?.name ?? String(id));
@@ -845,6 +923,14 @@
     });
     document.getElementById('league-section').hidden = false;
   }
+
+  // Info dialog: opens from the [i] button; closes with ×, Esc or a click on the backdrop
+  (() => {
+    const dlg = document.getElementById('info-dialog');
+    document.getElementById('info-btn').addEventListener('click', () => dlg.showModal());
+    document.getElementById('info-close').addEventListener('click', () => dlg.close());
+    dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+  })();
 
   async function main() {
     try {
