@@ -67,35 +67,40 @@ def main():
     # Gameweek status flags: finished = all matches done, data_checked = points final
     gw_event = next((e for e in bootstrap["events"] if e["id"] == max_gw), {})
 
-    # Gameweek winner (highest points in the latest GW) and their full roster
+    # Gameweek winner(s): everyone on the highest score (ties = joint winners), with full rosters
     def gw_points(i):
         return next((e["points"] for e in histories[i] if e["event"] == max_gw), -1)
 
-    winner_id = max(ids, key=gw_points)
-    w_picks, _, w_chip, w_hist = extra[winner_id]
+    best = max(gw_points(i) for i in ids)
+    winner_ids = [i for i in ids if gw_points(i) == best]
     live = {e["id"]: e["stats"]["total_points"] for e in get(f"event/{max_gw}/live/")["elements"]}
     team_code = {t["id"]: t["code"] for t in bootstrap["teams"]}
     player_info = {  # element_type (1 GK, 2 DEF, 3 MID, 4 FWD), club code for shirt image
         str(p["id"]): [p["element_type"], team_code.get(p["team"])] for p in bootstrap["elements"]
     }
-    winner = {
-        "entry": winner_id,
-        "points": gw_points(winner_id),
-        "chip": w_chip,
-        "transferCost": w_hist.get("event_transfers_cost", 0),
-        "benchPoints": w_hist.get("points_on_bench", 0),
-        "picks": [
-            {
-                "element": p["element"],
-                "position": p["position"],
-                "multiplier": p["multiplier"],
-                "is_captain": p["is_captain"],
-                "is_vice_captain": p["is_vice_captain"],
-                "pts": live.get(p["element"], 0),
-            }
-            for p in w_picks
-        ],
-    }
+
+    def roster(i):
+        w_picks, _, w_chip, w_hist = extra[i]
+        return {
+            "entry": i,
+            "points": gw_points(i),
+            "chip": w_chip,
+            "transferCost": w_hist.get("event_transfers_cost", 0),
+            "benchPoints": w_hist.get("points_on_bench", 0),
+            "picks": [
+                {
+                    "element": p["element"],
+                    "position": p["position"],
+                    "multiplier": p["multiplier"],
+                    "is_captain": p["is_captain"],
+                    "is_vice_captain": p["is_vice_captain"],
+                    "pts": live.get(p["element"], 0),
+                }
+                for p in w_picks
+            ],
+        }
+
+    winners = [roster(i) for i in winner_ids]
 
     data = {
         "updated": datetime.now(timezone.utc).isoformat(timespec="seconds"),
@@ -107,7 +112,7 @@ def main():
             "dataChecked": bool(gw_event.get("data_checked")),
         },
         "playerInfo": player_info,
-        "winner": winner,
+        "winners": winners,
         "chips": {str(i): extra[i][2] for i in ids if extra[i][2]},
         "meta": meta,
         # keep only what the page uses

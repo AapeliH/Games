@@ -137,6 +137,13 @@
       background: var(--purple); color: #fff;
     }
     .chip.none { background: var(--border); color: var(--muted); font-weight: 600; }
+    .roster-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-bottom: 0.6rem; font-size: 0.75rem; color: var(--muted); }
+    .roster-tabs button {
+      font: inherit; font-weight: 600; cursor: pointer;
+      background: transparent; color: var(--muted);
+      border: 1px solid var(--border); border-radius: 99px; padding: 3px 10px;
+    }
+    .roster-tabs button.active { background: var(--purple); border-color: var(--purple); color: #fff; }
     .chip.other { background: transparent; border: 1px solid var(--border); color: var(--muted); font-weight: 600; }
     .pitch {
       border-radius: 10px; padding: 1rem 0.5rem 0.75rem;
@@ -289,7 +296,7 @@
   <div id="top-stats">
     <div id="gw-status">
       <div class="gw-state"><span class="dot"></span><span class="txt"></span></div>
-      <label class="gw-final"><input type="checkbox" tabindex="-1" aria-readonly="true"> Data final</label>
+      <label class="gw-final">Gameweek points locked <input type="checkbox" tabindex="-1" aria-readonly="true"></label>
     </div>
 
     <div class="stat-card" id="card-top3">
@@ -417,9 +424,12 @@
     box.style.display = 'flex';
   }
 
-  function renderRoster(data) {
-    const w = data.winner;
+  function renderRoster(data, idx = 0) {
+    const winners = data.winners ?? (data.winner ? [data.winner] : []);
+    const w = winners[idx];
+    if (!w) return;
     const card = document.getElementById('card-roster');
+    card.innerHTML = '';
     const m = data.meta[w.entry] ?? {};
 
     const picks = [...w.picks].sort((a, b) => a.position - b.position);
@@ -457,6 +467,20 @@
     benchEl.className = 'bench';
     benchEl.innerHTML = bench.map(p => playerCard(p, data)).join('');
 
+    if (winners.length > 1) {   // joint winners: tab per manager
+      const tabs = document.createElement('div');
+      tabs.className = 'roster-tabs';
+      tabs.append('Joint winners:');
+      winners.forEach((x, i) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = data.meta[x.entry]?.manager ?? '—';
+        if (i === idx) b.classList.add('active');
+        b.addEventListener('click', () => renderRoster(data, i));
+        tabs.append(b);
+      });
+      card.append(tabs);
+    }
     card.append(head, pitch, benchEl);
   }
 
@@ -484,12 +508,14 @@
           return row ? { id, pts: row.points } : null;
         })
         .filter(Boolean)
-        .sort((a, b) => b.pts - a.pts)
-        .slice(0, 3);
+        .sort((a, b) => b.pts - a.pts);
+      // Ties share a rank (1, 1, 3); show everyone ranked in the top 3
+      gwScores.forEach((s, i) => { s.rank = gwScores.findIndex(x => x.pts === s.pts) + 1; });
+      const podium = gwScores.filter(s => s.rank <= 3);
 
       const $c3 = document.getElementById('card-top3');
       document.getElementById('gw-label').textContent = maxGW;
-      gwScores.forEach((s, i) => $c3.appendChild(podiumRow(i + 1, meta[s.id]?.manager ?? '—', s.pts)));
+      podium.forEach(s => $c3.appendChild(podiumRow(s.rank, meta[s.id]?.manager ?? '—', s.pts)));
 
       // ── Most captained ──
       const captainCount = {};
@@ -524,34 +550,38 @@
 
       $topStat.style.display = 'grid';
 
-      // ── GW winners table ──
+      // ── GW winners table (ties = joint winners) ──
       const gwWinners = [];
       for (let gw = 1; gw <= maxGW; gw++) {   // only gameweeks that exist so far
-        let topPts = -1, topEntry = null;
+        let topPts = -1, entries = [];
         ids.forEach(id => {
           const row = (histories[id] ?? []).find(e => e.event === gw);
-          if (row && row.points > topPts) { topPts = row.points; topEntry = id; }
+          if (!row) return;
+          if (row.points > topPts) { topPts = row.points; entries = [id]; }
+          else if (row.points === topPts) entries.push(id);
         });
-        gwWinners.push({ gw, entryId: topEntry, pts: topPts, played: true });
+        gwWinners.push({ gw, entries, pts: topPts });
       }
 
       const winCount = {};
-      gwWinners.forEach(({ entryId, played }) => {
-        if (!entryId || !played) return;
-        winCount[entryId] = (winCount[entryId] ?? 0) + 1;
-      });
+      gwWinners.forEach(({ entries }) => entries.forEach(id => {
+        winCount[id] = (winCount[id] ?? 0) + 1;
+      }));
 
       // Newest gameweek first
-      [...gwWinners].reverse().forEach(({ gw, entryId, pts, played }) => {
+      [...gwWinners].reverse().forEach(({ gw, entries, pts }) => {
         const tr = document.createElement('tr');
-        if (entryId && played) tr.classList.add('winner-row');
-        const m    = entryId ? meta[entryId] : null;
-        const wins = entryId ? (winCount[entryId] ?? 0) : 0;
+        if (entries.length) tr.classList.add('winner-row');
+        const dash = '<span style="color:var(--muted)">—</span>';
+        const lines = fn => entries.map(id => `<div>${fn(id)}</div>`).join('');
         tr.innerHTML = `
           <td class="gw-cell">${gw}</td>
-          <td>${m ? `${m.manager}${wins > 1 ? `<span class="badge">${wins} wins</span>` : ''}` : '<span style="color:var(--muted)">—</span>'}</td>
-          <td>${m ? m.team : '<span style="color:var(--muted)">—</span>'}</td>
-          <td style="text-align:right">${played && pts >= 0 ? `<span class="pts-cell">${pts}</span>` : '<span style="color:var(--muted)">—</span>'}</td>`;
+          <td>${entries.length ? lines(id => {
+            const wins = winCount[id] ?? 0;
+            return `${esc(meta[id]?.manager ?? '—')}${wins > 1 ? `<span class="badge">${wins} wins</span>` : ''}`;
+          }) : dash}</td>
+          <td>${entries.length ? lines(id => esc(meta[id]?.team ?? '—')) : dash}</td>
+          <td style="text-align:right">${pts >= 0 ? `<span class="pts-cell">${pts}</span>` : dash}</td>`;
         $tbody.appendChild(tr);
       });
 
