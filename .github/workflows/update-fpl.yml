@@ -2,10 +2,10 @@ name: Update FPL data
 
 on:
   schedule:
-    # Cron is UTC only and GitHub often starts or skips scheduled runs hours late.
-    # So trigger every hour; the "Check Helsinki time" step decides whether a slot is due.
+    # Hourly. Cron is UTC and best-effort (GitHub may start runs late or skip some),
+    # so frequent runs make sure the data never stays stale for long.
     - cron: "17 * * * *"
-  workflow_dispatch:       # manual run from the Actions tab (always runs)
+  workflow_dispatch:       # manual run from the Actions tab
 
 permissions:
   contents: write
@@ -18,36 +18,16 @@ jobs:
   update:
     runs-on: ubuntu-latest
     steps:
-      - name: Check Helsinki time
-        id: gate
-        run: |
-          # Slots (Europe/Helsinki): daily 00 and 21; Sat/Sun 14, 16 and 18.
-          # A run counts if it starts up to 5 h after a slot, so a late or skipped
-          # trigger is caught by a later one. Extra runs are harmless (no change = no commit).
-          H=$(TZ=Europe/Helsinki date +%-H)
-          D=$(TZ=Europe/Helsinki date +%u)   # 1=Mon ... 6=Sat, 7=Sun
-          run=false
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then run=true
-          elif [ "$H" -le 5 ] || [ "$H" -ge 21 ]; then run=true            # 00:00 and 21:00 slots
-          elif { [ "$D" = 6 ] || [ "$D" = 7 ]; } && [ "$H" -ge 14 ] && [ "$H" -le 20 ]; then run=true   # weekend 14/16/18
-          fi
-          echo "Helsinki hour=$H weekday=$D -> run=$run"
-          echo "run=$run" >> "$GITHUB_OUTPUT"
-
       - uses: actions/checkout@v4
-        if: steps.gate.outputs.run == 'true'
 
       - uses: actions/setup-python@v5
-        if: steps.gate.outputs.run == 'true'
         with:
           python-version: "3.12"
 
       - name: Fetch FPL data
-        if: steps.gate.outputs.run == 'true'
         run: python FPL/update_data.py
 
       - name: Commit if changed
-        if: steps.gate.outputs.run == 'true'
         run: |
           # update_data.py leaves files untouched when nothing changed; new gameweek
           # files are untracked, so check porcelain status rather than git diff

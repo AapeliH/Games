@@ -39,14 +39,11 @@ Each chip (Wildcard, Free Hit, Bench Boost, Triple Captain) can be used once in 
 
 ## How often is the data updated?
 
-Automatically, at these times (**Finnish time**):
-
-- every day at **00:00** and **21:00**
-- on **Saturdays and Sundays** also at **14:00**, **16:00** and **18:00**
+Automatically, **every hour**. GitHub decides the exact minute, so a run can be late.
 
 Things to know:
 
-- Updates can arrive **late, sometimes by several hours**. GitHub runs scheduled jobs on a best-effort basis, so the workflow checks every hour and catches up on a missed slot.
+- Updates can arrive **late**. GitHub runs scheduled jobs on a best-effort basis, so an occasional run may be delayed or skipped; the next hourly run catches up.
 - The **Updated** time under the page title is when the data last *actually changed*, not when it was last checked.
 - Scores during a live gameweek are **provisional**. Bonus points are confirmed after the last match, and FPL locks the week's points some time after that, usually by the next day. When the status bar says *GW: Finished*, the points are final.
 - If the page looks out of date, reload it (**Cmd + Shift + R** on a Mac, **Ctrl + F5** on Windows).
@@ -76,15 +73,13 @@ A `gw<N>.json` file is rebuilt on every run until FPL has locked that gameweek's
 
 ### Update schedule
 
-GitHub's scheduler is best-effort and was seen skipping triggers and starting runs about 4 hours late, so the workflow triggers every hour. Its first step checks the real Europe/Helsinki time and only continues within 5 hours after a slot, which makes a late or skipped trigger harmless. Change the slots in the `Check Helsinki time` step and the `cron` line of `.github/workflows/update-fpl.yml`.
+The workflow runs hourly (`cron` line of `.github/workflows/update-fpl.yml`; cron is UTC, so there is no time-zone logic). Runs that find no new data commit nothing.
 
 To refresh immediately: **Actions → Update FPL data → Run workflow**, or
 
 ```bash
 gh workflow run "Update FPL data" -R AapeliH/Games
 ```
-
-A manual run skips the time check.
 
 ### Adding a league
 
