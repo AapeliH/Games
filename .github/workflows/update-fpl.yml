@@ -4,7 +4,7 @@ on:
   schedule:
     # Hourly. Cron is UTC and best-effort (GitHub may start runs late or skip some),
     # so frequent runs make sure the data never stays stale for long.
-    - cron: "17 * * * *"
+    - cron: "30 * * * *"
   workflow_dispatch:       # manual run from the Actions tab
 
 permissions:
