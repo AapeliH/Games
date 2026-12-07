@@ -46,7 +46,7 @@ Automatically, at these times (**Finnish time**):
 
 Things to know:
 
-- Updates can arrive up to about **30 minutes late**. GitHub runs scheduled jobs on a best-effort basis, and an occasional run may be skipped.
+- Updates can arrive **late, sometimes by several hours**. GitHub runs scheduled jobs on a best-effort basis, so the workflow checks every hour and catches up on a missed slot.
 - The **Updated** time under the page title is when the data last *actually changed*, not when it was last checked.
 - Scores during a live gameweek are **provisional**. Bonus points are confirmed after the last match, and FPL locks the week's points some time after that, usually by the next day. When the status bar says *GW: Finished*, the points are final.
 - If the page looks out of date, reload it (**Cmd + Shift + R** on a Mac, **Ctrl + F5** on Windows).
@@ -76,7 +76,7 @@ A `gw<N>.json` file is rebuilt on every run until FPL has locked that gameweek's
 
 ### Update schedule
 
-The workflow triggers at the UTC hours that can match a Finnish-time slot in either summer or winter time, and its first step checks the real Europe/Helsinki time and stops if it isn't one of the slots. Change the slots in the `Check Helsinki time` step and the `cron` line of `.github/workflows/update-fpl.yml`.
+GitHub's scheduler is best-effort and was seen skipping triggers and starting runs about 4 hours late, so the workflow triggers every hour. Its first step checks the real Europe/Helsinki time and only continues within 5 hours after a slot, which makes a late or skipped trigger harmless. Change the slots in the `Check Helsinki time` step and the `cron` line of `.github/workflows/update-fpl.yml`.
 
 To refresh immediately: **Actions → Update FPL data → Run workflow**, or
 
