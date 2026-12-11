@@ -44,7 +44,7 @@ Automatically, **every hour**. GitHub decides the exact minute, so a run can be 
 Things to know:
 
 - Updates can arrive **late**. GitHub runs scheduled jobs on a best-effort basis, so an occasional run may be delayed or skipped; the next hourly run catches up.
-- The **Updated** time under the page title is when the data last *actually changed*, not when it was last checked.
+- Under the page title, **Checked** is when the update last ran successfully (even if nothing had changed) and **Updated** is when the data last *actually changed*. *Checked* is read live from the GitHub API; if that is unavailable only *Updated* is shown.
 - Scores during a live gameweek are **provisional**. Bonus points are confirmed after the last match, and FPL locks the week's points some time after that, usually by the next day. When the status bar says *GW: Finished*, the points are final.
 - If the page looks out of date, reload it (**Cmd + Shift + R** on a Mac, **Ctrl + F5** on Windows).
 

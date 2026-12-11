@@ -426,7 +426,7 @@
       </ul>
 
       <h3>How often is the data updated?</h3>
-      <p>Automatically, <b>every hour</b>, though GitHub may run a job late or skip one. The <i>Updated</i> time under the title is when the data last actually changed. Scores during a live week are provisional; once the status shows <i>GW: Finished</i> they are final. If the page looks out of date, reload it (Cmd/Ctrl + Shift + R).</p>
+      <p>Automatically, <b>every hour</b>, though GitHub may run a job late or skip one. Under the title, <i>Checked</i> is when the update last ran successfully and <i>Updated</i> is when the data last actually changed. Scores during a live week are provisional; once the status shows <i>GW: Finished</i> they are final. If the page looks out of date, reload it (Cmd/Ctrl + Shift + R).</p>
     </div>
   </dialog>
 
@@ -809,14 +809,28 @@
     history.replaceState(null, '', p.toString() ? `#${p}` : location.pathname + location.search);
   }
 
+  // "Checked" = last successful run of the update workflow (looked up from the GitHub API,
+  // so runs that find nothing new need no commit); "Updated" = when the data last changed.
+  let checkedAt = null;
+  const fmtTime = d => new Date(d).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+  function renderUpdated() {
+    const el = document.getElementById('updated');
+    el.textContent = '';
+    if (checkedAt) el.append('Checked: ' + fmtTime(checkedAt), document.createElement('br'));
+    el.append('Updated: ' + fmtTime(DATA.updated));
+  }
+  fetch('https://api.github.com/repos/AapeliH/Games/actions/workflows/update-fpl.yml/runs?status=success&per_page=1')
+    .then(r => r.ok ? r.json() : Promise.reject())
+    .then(j => { checkedAt = j.workflow_runs?.[0]?.updated_at ?? null; if (DATA) renderUpdated(); })
+    .catch(() => {});   // offline or rate-limited: just show Updated
+
   // Load a league's data and show it (optionally at a specific gameweek)
   async function loadLeague(id, wantGw) {
     const league = leagueCache[id] ?? (leagueCache[id] = await loadJSON(`data/${id}/league.json`));
     LEAGUE_ID = id;
     DATA = { ...PLAYERS, ...league };           // shared player data + this league
     const info = LEAGUES.find(l => l.id === id);
-    document.getElementById('updated').textContent =
-      'Updated ' + new Date(DATA.updated).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+    renderUpdated();
     leaguePicker.select(id, league.name ?? info?.name ?? String(id));
     fillGwList();
     $tbody.innerHTML = '';
