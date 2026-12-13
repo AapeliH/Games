@@ -132,8 +132,6 @@
   .contact a { text-decoration: none; overflow-wrap: anywhere; }
   .contact a:hover { text-decoration: underline; }
 
-  .rings { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; justify-items: center; margin: 0 0 16px; padding: 0; list-style: none; }
-  .ring { width: 70px; height: 70px; border-radius: 50%; border: 7px solid var(--navy); background: var(--light); box-shadow: 0 0 0 3px var(--band) inset; display: flex; align-items: center; justify-content: center; text-align: center; font: 800 9.5px/1.1 var(--sans); color: var(--navy); }
   .skill-list { list-style: none; margin: 0; padding: 0; }
   .skill-list li { position: relative; padding: 5px 0 5px 15px; font-size: 12.5px; border-bottom: 1px solid var(--band); }
   .skill-list li::before { content: ""; position: absolute; left: 0; top: 12px; width: 6px; height: 6px; background: var(--accent-dark); border-radius: 50%; }
@@ -156,8 +154,7 @@
     h2.pill { padding-left: 24px; width: 100%; }
     .info { padding: 30px 24px 44px; }
     .info section + section { margin-top: 28px; }
-    .rings { max-width: 320px; }
-  }
+    }
   @media screen and (max-width: 520px) {
     .toolbar { justify-content: stretch; }
     .toolbar .btn { flex: 1 1 100%; }
@@ -210,14 +207,15 @@
     .edu p { font-size: 8.3pt; }
     .edu strong { font-size: 8.8pt; }
     .info section { break-inside: avoid; }
+    .info section[aria-labelledby=h-skills] { break-inside: auto; }
+    .info h2 { break-after: avoid; }
+    .skill-list li { break-inside: avoid; }
     .info h2 { font-size: 11.5pt; margin-bottom: 2.5mm; }
     .info section + section { margin-top: 6mm; }
     .contact p { font-size: 8.3pt; margin-bottom: 2mm; }
     .contact svg { width: 12px; height: 12px; }
-    .ring { width: 15mm; height: 15mm; border-width: 1.5mm; font-size: 6.6pt; }
-    .rings { gap: 2mm; margin-bottom: 3mm; }
-    .skill-list li { font-size: 8pt; padding: 1px 0 1px 10px; }
-    .skill-list li::before { top: 6px; width: 4px; height: 4px; }
+        .skill-list li { font-size: 7.8pt; padding: 0 0 0 10px; line-height: 1.4; }
+    .skill-list li::before { top: 5px; width: 4px; height: 4px; }
     .lang-top, .industries p { font-size: 8.3pt; }
     a { text-decoration: none; }
   }
@@ -260,12 +258,11 @@
       <section aria-labelledby="h-ach">
         <h2 class="pill" id="h-ach">Keskeiset saavutukset</h2>
         <ul class="achievements">
-        <li><b>KATAKRI TL II.</b> Johdin tietoturvatiimin onnistuneeseen KATAKRI TL II -auditointiin turvaluokitellulle, ilmaerotetulle järjestelmälle. Vastuullani oli tietoturva verkkokerroksesta sovellukseen.</li>
-        <li><b>Pankkien ja kriittisten järjestelmien kartoitukset.</b> Tein kyberresilienssikartoituksia usean eurooppalaisen ja lähi-itäläisen pankin core banking -järjestelmille sekä tietoturva- ja jatkuvuudenhallintatarkastuksia pankkien migraatioissa ja järjestelmäuusinnoissa. Ohjasin SAP KATAKRI TL III -esiauditoinnissa projektitiimiä tunnistamaan ja korjaamaan puutteet ennen virallista auditointia.</li>
-        <li><b>Asiakasuskollisuusalustan tietoturva Keskossa.</b> Vastasin noin neljän miljoonan henkilön tietoja sisältävän avainjärjestelmän uusimisen tietoturvasta, jatkuvuudesta ja tietosuojasta. Johdin lisäksi puolustavia toimintoja (SOC) ja haavoittuvuuksienhallinnan ohjelmaa.</li>
+        <li><b>KATAKRI.</b> Johdin tietoturvatiimiä, jonka tehtävänä oli saavuttaa turvaluokka II -vaatimuksenmukaisuus kokonaisuudelle, joka sisälsi konesaliratkaisun sekä sen tuottaman palvelukerroksen. Toimin osana esiauditointitiimiä, jonka tarkoituksena oli varmistaa turvaluokka III -vaatimuksenmukaisuuden täyttäminen SAP-järjestelmälle.</li>
+        <li><b>Tietoturvakartoitukset.</b> Olen tehnyt kyberresilienssi- ja jatkuvuussuunnitelmien kartoituksia sekä eurooppalaisten että Lähi-idän alueen pankkien core banking -järjestelmille. Olen osallistunut myös useampaan NIS2- ja DORA-vaatimuksenmukaisuuskartoitukseen.</li>
         <li><b>On-prem- ja hybridipilviympäristön tietoturva.</b> Paransin tietoturvaa monitoimittajaympäristössä: konfiguraatiot, haavoittuvuuksienhallinnan käyttöönotto ja Hoxhunt-tietoturvatietoisuuskoulutuksen implementointi.</li>
-        <li><b>Hallitun DDoS-hyökkäyksen koordinointi.</b> Koordinoin hallitun DDoS-hyökkäyksen eläkelaitoksen järjestelmiin.</li>
-        <li><b>Tietoturva osaksi projektinhallintaa.</b> Integroin tietoturvan projektien hallintamalleihin ja hyväksymisportteihin sekä kehitin pankkien tietoturvariskien ja jatkuvuudenhallinnan käytäntöjä.</li>
+        <li><b>Hallitun DDoS-hyökkäyksen koordinointi.</b> Koordinoin hallitun DDoS-hyökkäyksen eläkelaitoksen järjestelmiin. Harjoituksessa testattiin tuotantoympäristön resilienssiä sekä kykyä havaita ja estää DDoS-hyökkäys.</li>
+        <li><b>Tietoturva osaksi projektinhallintaa.</b> Integroin tietoturvan projektien hallintamalleihin ja hyväksymisportteihin. Asiakkaalle otettiin käyttöön työkalu, joka tukee projektipäälliköiden työtä ja luo heille selkeät tietoturvan tavoitteet ja vaatimukset sekä helpottaa tietoturvatestauksen budjetointia ja tilaamista.</li>
       </ul>
       </section>
 
@@ -286,7 +283,7 @@
             <li>Johdan tietoturvan asiantuntijatyötä ja tiimejä asiakasprojekteissa sekä vastaan tietoturvan kehittämisen ja toimitusten edistämisestä pankki-, vakuutus- ja eläkevakuutusalalla, valmistavassa teollisuudessa ja puolustussektorilla.</li>
             <li>Kehitin pankkien tietoturvariski- ja jatkuvuudenhallintakäytäntöjä ja integroin tietoturvan projektien hallintamalleihin ja hyväksymisportteihin. Toimin tietoturvajohtajana vakuutusyhtiön CRM- ja myyntijärjestelmän uudistuksessa: johdin tietoturvatiimiä, nostin esiin riskiskenaarioita ja kehitin asiakkaan prosesseja table-top-harjoituksilla. Tehostin lisäksi vakuutusyhtiön haavoittuvuuksienhallinnan prosessia ja johdin Active Directory -koventamista.</li>
             <li>Johdin tietoturvatiimin onnistuneeseen KATAKRI TL II -auditointiin ja toteutin vaatimukset täyttävän konesaliratkaisun. Paransin on-prem- ja hybridipilviympäristön tietoturvaa (konfiguraatiot, haavoittuvuuksienhallinta, Hoxhunt).</li>
-            <li>Toteutin SAP KATAKRI TL III -esiauditoinnin, usean pankin core banking -kyberresilienssikartoituksia, migraatio- ja uusintatarkastuksia sekä Temenos-tietoturva-arviointeja. Koordinoin hallitun DDoS-hyökkäyksen eläkelaitoksen järjestelmiin.</li>
+            <li>Toimin SAP KATAKRI TL III -esiauditointitiimissä, tein core banking -kyberresilienssi- ja jatkuvuuskartoituksia eurooppalaisille ja Lähi-idän pankeille, osallistuin NIS2- ja DORA-kartoituksiin sekä tein migraatio- ja uusintatarkastuksia ja Temenos-tietoturva-arviointeja. Koordinoin hallitun DDoS-hyökkäysharjoituksen eläkelaitoksen järjestelmiin.</li>
             <li>Puolustussektorilla toimin tietoturvatiimin esihenkilönä: aikataulutin tehtäviä, määrittelin sprinttien tavoitteita, työskentelin asiakasrajapinnassa ja esittelin työn tuloksia.</li>
             <li>Projektityössä vastaan tyypillisesti tiimin johtamisesta. Lisäksi minulla on kolmen vuoden kokemus 3–4 henkilön suorasta esihenkilövastuusta, mukaan lukien rekrytointi, resursointi, kehityskeskustelut ja muut vuosittaiset HR-prosessit.</li>
           </ul>
@@ -370,27 +367,31 @@
         <p><strong>Insinööri (AMK)</strong><br>Tietoliikennetekniikka<br>Helsingin ammattikorkeakoulu Stadia, 2008</p>
       </section>
 
+      <section class="industries" aria-labelledby="h-ind">
+        <h2 id="h-ind">Toimialakokemus</h2>
+        <p>Finanssiala: pankit, vakuutus- ja eläkevakuutusyhtiöt</p>
+        <p>Valmistava teollisuus</p>
+        <p>Puolustussektori</p>
+        <p>Kaupan ala</p>
+        <p>Konsultointi</p>
+      </section>
+
       <section aria-labelledby="h-skills">
         <h2 id="h-skills">Osaaminen</h2>
-        <ul class="rings" aria-hidden="true">
-          <li class="ring">SOC</li><li class="ring">IAM</li><li class="ring">KATAKRI</li>
-          <li class="ring">BCP/DR</li><li class="ring">VULN</li><li class="ring">RISKI</li>
-        </ul>
         <ul class="skill-list">
           <li>Kyberturvallisuuden johtaminen</li>
           <li>Asiantuntijatiimien johtaminen</li>
+          <li>Resursointi ja rekrytointi</li>
           <li>Tietoturvariskien hallinta</li>
           <li>Jatkuvuudenhallinta</li>
-          <li>KATAKRI / TL II</li>
-          <li>Tietoturva ohjelmistokehityksessä</li>
           <li>Projektimallit ja hyväksymisportit</li>
+          <li>Tietoturvakatselmoinnit ja auditointivalmistelut</li>
+          <li>Tietoturva-arkkitehtuuri ja SOC-palvelut</li>
+          <li>Tietoturva ohjelmistokehityksessä</li>
           <li>Haavoittuvuuksien hallinta</li>
           <li>Identiteetin- ja pääsynhallinta (AD, Entra ID, CIAM)</li>
-          <li>Tietoturvakatselmoinnit ja auditointivalmistelut</li>
           <li>On-prem- ja hybridipilviympäristöjen tietoturva</li>
           <li>IT-infrastruktuuri, verkot ja palomuurit</li>
-          <li>Tietoturva-arkkitehtuuri ja SOC-palvelut</li>
-          <li>Resursointi ja rekrytointi</li>
         </ul>
       </section>
 
@@ -400,14 +401,6 @@
         <div class="lang"><div class="lang-top">Englanti <span>erinomainen</span></div><div class="bar"><i style="width:92%"></i></div></div>
       </section>
 
-      <section class="industries" aria-labelledby="h-ind">
-        <h2 id="h-ind">Toimialakokemus</h2>
-        <p>Finanssiala: pankit, vakuutus- ja eläkevakuutusyhtiöt</p>
-        <p>Valmistava teollisuus</p>
-        <p>Puolustussektori</p>
-        <p>Kaupan ala</p>
-        <p>Konsultointi</p>
-      </section>
     </aside>
   </div>
 </div>
