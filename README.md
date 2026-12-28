@@ -24,6 +24,15 @@ A Warhammer 40,000 army creator tool for building Chaos Space Marines lists.
 
 A Monte Carlo damage calculator: enter a defending unit and attacking weapon profiles, simulate thousands of attack sequences, and see the distribution of models killed and damage dealt.
 
+### 40calc — Damage Calculator
+
+**Location:** [40calc/](40calc/)
+
+A Monte Carlo damage calculator for Warhammer 40,000. Add attacking weapon
+profiles and defending unit stats, then simulate how much damage the attacker
+would deal and how many models they would kill, with a chart of the result
+distribution. Packaged as a PWA with offline support.
+
 ### Yatzy Scorecard
 
 **Location:** [yatzy/](yatzy/)
@@ -65,6 +74,12 @@ Games/
 │
 ├── 40ksim/
 │   └── index.html
+│
+├── 40calc/
+│   ├── index.html
+│   ├── manifest.json
+│   ├── sw.js
+│   └── icon.svg
 │
 ├── yatzy/
 │   ├── index.html

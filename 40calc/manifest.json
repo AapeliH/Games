@@ -1,0 +1,19 @@
+{
+    "name": "40calc",
+    "short_name": "40calc",
+    "description": "Monte Carlo damage calculator for Warhammer 40,000",
+    "start_url": "./",
+    "scope": "./",
+    "display": "standalone",
+    "orientation": "any",
+    "background_color": "#141414",
+    "theme_color": "#141414",
+    "icons": [
+        {
+            "src": "icon.svg",
+            "sizes": "any",
+            "type": "image/svg+xml",
+            "purpose": "any maskable"
+        }
+    ]
+}

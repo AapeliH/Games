@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="96" fill="#141414"/>
+  <rect x="40" y="40" width="432" height="432" rx="72" fill="#2a2a2a" stroke="#8B0000" stroke-width="12"/>
+  <!-- crosshair -->
+  <circle cx="256" cy="256" r="118" fill="none" stroke="#c9a96e" stroke-width="14"/>
+  <circle cx="256" cy="256" r="34" fill="#8B0000"/>
+  <path d="M256 96v70M256 346v70M96 256h70M346 256h70" stroke="#c9a96e" stroke-width="14" stroke-linecap="round"/>
+  <!-- damage bars -->
+  <g fill="#8B0000">
+    <rect x="150" y="392" width="34" height="44" rx="6"/>
+    <rect x="204" y="368" width="34" height="68" rx="6"/>
+    <rect x="258" y="336" width="34" height="100" rx="6"/>
+    <rect x="312" y="376" width="34" height="60" rx="6"/>
+  </g>
+</svg>

@@ -1,0 +1,1146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#141414">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="40calc">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<title>40calc — Wargame Damage Calculator</title>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Roboto+Condensed:wght@300;400;700&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --blood:     #8B0000;
+    --blood-dim: #5a0000;
+    --steel:     #2a2a2a;
+    --steel-mid: #333333;
+    --steel-hi:  #444444;
+    --base:      #141414;
+    --parchment: #c9a96e;
+    --parch-dim: #9a7a4a;
+    --text:      #d4c5a9;
+    --text-dim:  #8d806d;
+    --border:    #3a3a3a;
+    --gold:      #b8860b;
+  }
+
+  body {
+    background: var(--base);
+    color: var(--text);
+    font-family: 'Roboto Condensed', 'Segoe UI', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  header {
+    background: var(--steel);
+    border-bottom: 3px solid var(--blood);
+    padding: 10px 20px;
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+  header h1 {
+    font-family: 'Cinzel', serif;
+    font-size: 24px;
+    letter-spacing: 4px;
+    color: var(--parchment);
+    font-weight: 700;
+  }
+  header .sub { color: var(--text-dim); font-size: 12px; letter-spacing: 1px; }
+
+  main {
+    flex: 1;
+    padding: 14px;
+    display: grid;
+    gap: 14px;
+    grid-template-columns: 1fr;
+    max-width: 1500px;
+    width: 100%;
+    margin: 0 auto;
+  }
+  @media (min-width: 1080px) {
+    main { grid-template-columns: 1fr 1fr; align-items: start; }
+    .span-2 { grid-column: 1 / -1; }
+  }
+
+  .panel {
+    background: var(--steel);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 12px;
+  }
+  .panel > h2 {
+    font-family: 'Cinzel', serif;
+    font-size: 14px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--parchment);
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 8px;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .panel > h2 .tag {
+    font-family: 'Roboto Condensed', sans-serif;
+    font-size: 11px;
+    letter-spacing: 1px;
+    color: var(--text-dim);
+    text-transform: none;
+    margin-left: auto;
+  }
+
+  .field { display: flex; flex-direction: column; gap: 3px; }
+  .field > label {
+    font-size: 10px; letter-spacing: 1px; text-transform: uppercase;
+    color: var(--text-dim); white-space: nowrap;
+  }
+
+  input, select, button {
+    font-family: inherit;
+    font-size: 14px;
+    color: var(--text);
+    background: var(--base);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    padding: 5px 7px;
+  }
+  input:focus, select:focus { outline: 1px solid var(--gold); border-color: var(--gold); }
+  input[type="number"] { width: 66px; }
+  input[type="text"] { width: 100%; min-width: 0; }
+  select { width: 100%; }
+
+  button {
+    background: var(--steel-hi);
+    border: 1px solid var(--parch-dim);
+    color: var(--parchment);
+    cursor: pointer;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    font-size: 12px;
+    padding: 6px 11px;
+    transition: background .15s, color .15s;
+  }
+  button:hover { background: var(--parch-dim); color: #161616; }
+  button.primary {
+    background: var(--blood);
+    font-weight: 700; font-size: 14px; padding: 9px 22px;
+  }
+  button.primary:hover { background: #a51414; }
+  button.ghost { background: transparent; border-color: var(--border); color: var(--text-dim); }
+  button.ghost:hover { background: var(--steel-hi); color: var(--text); }
+  button.icon { padding: 4px 7px; font-size: 11px; }
+
+  .toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 10px; }
+  .toolbar .spacer { margin-left: auto; }
+  .toolbar .field.wide select { width: 190px; }
+
+  .list { display: flex; flex-direction: column; gap: 10px; }
+
+  .card {
+    background: var(--steel-mid);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--blood-dim);
+    border-radius: 3px;
+    padding: 9px;
+  }
+  .card.def { border-left-color: #35564f; }
+  .card .head { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+  .card .head .name { flex: 1; min-width: 0; }
+  .card .head .btns { display: flex; gap: 4px; }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(86px, 1fr));
+    gap: 7px;
+  }
+
+  .checks {
+    display: flex; flex-wrap: wrap; gap: 5px 14px;
+    margin-top: 8px; padding-top: 8px;
+    border-top: 1px dashed var(--border);
+  }
+  .check {
+    display: flex; align-items: center; gap: 5px;
+    font-size: 12px; color: var(--text-dim); cursor: pointer;
+    letter-spacing: .4px; user-select: none;
+  }
+  .check input { width: 14px; height: 14px; padding: 0; accent-color: var(--blood); }
+  .check.on { color: var(--parchment); }
+  .abils { display: flex; flex-wrap: wrap; gap: 7px 14px; margin-top: 8px; }
+  .abil { display: flex; align-items: center; gap: 5px; }
+  .abil > label {
+    font-size: 10px; letter-spacing: 1px; text-transform: uppercase; color: var(--text-dim);
+  }
+  .abil select { width: 116px; font-size: 12px; padding: 3px 5px; }
+
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 9px; }
+  .stat {
+    background: var(--steel-mid);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    padding: 9px;
+    text-align: center;
+  }
+  .stat .v { font-size: 24px; font-weight: 700; color: var(--parchment); line-height: 1.1; }
+  .stat .l { font-size: 10px; letter-spacing: 1px; text-transform: uppercase; color: var(--text-dim); margin-top: 3px; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 5px 7px; text-align: right; border-bottom: 1px solid var(--border); }
+  th:first-child, td:first-child { text-align: left; }
+  th {
+    color: var(--parch-dim); font-size: 10px; letter-spacing: 1px;
+    text-transform: uppercase; font-weight: 400;
+  }
+  tbody tr:hover { background: var(--steel-hi); }
+  tfoot td { font-weight: 700; color: var(--parchment); border-top: 2px solid var(--blood-dim); }
+  .tbl-scroll { overflow-x: auto; }
+
+  .chart-wrap { position: relative; height: 330px; }
+  .empty { color: var(--text-dim); font-style: italic; padding: 24px 0; text-align: center; }
+
+  footer {
+    padding: 11px 20px;
+    color: var(--text-dim);
+    font-size: 11px;
+    border-top: 1px solid var(--border);
+    text-align: center;
+  }
+  .muted { color: var(--text-dim); font-size: 12px; }
+  .note {
+    background: rgba(184,134,11,.09);
+    border: 1px solid var(--parch-dim);
+    border-radius: 3px;
+    padding: 7px 10px;
+    font-size: 12px;
+    color: var(--parch-dim);
+    margin-bottom: 9px;
+  }
+  .warn {
+    background: rgba(192,57,43,.12);
+    border: 1px solid #c0392b;
+    border-radius: 3px;
+    padding: 8px 10px;
+    font-size: 13px;
+    color: #e08b80;
+  }
+  h3.sect {
+    font-size: 11px; letter-spacing: 2px; text-transform: uppercase;
+    color: var(--parch-dim); margin: 14px 0 7px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>40calc</h1>
+  <span class="sub">Monte Carlo damage calculator · 10th edition rules baseline</span>
+</header>
+
+<main>
+  <section class="panel">
+    <h2>Attackers <span class="tag" id="attacker-count"></span></h2>
+    <div class="toolbar">
+      <div class="field wide">
+        <label for="preset-attacker">Preset</label>
+        <select id="preset-attacker"></select>
+      </div>
+      <button id="btn-add-attacker">+ Unit</button>
+      <span class="spacer"></span>
+      <button class="ghost" id="btn-clear-attackers">Clear all</button>
+    </div>
+    <div class="list" id="attackers"></div>
+  </section>
+
+  <section class="panel">
+    <h2>Defenders <span class="tag" id="defender-count"></span></h2>
+    <div class="toolbar">
+      <div class="field wide">
+        <label for="preset-defender">Preset</label>
+        <select id="preset-defender"></select>
+      </div>
+      <button id="btn-add-defender">+ Unit</button>
+      <span class="spacer"></span>
+      <button class="ghost" id="btn-clear-defenders">Clear all</button>
+    </div>
+    <div class="list" id="defenders"></div>
+  </section>
+
+  <section class="panel span-2">
+    <h2>Simulation <span class="tag">averages over many runs</span></h2>
+    <div class="toolbar">
+      <div class="field">
+        <label for="sim-runs">Runs</label>
+        <select id="sim-runs">
+          <option value="500">500</option>
+          <option value="2000">2,000</option>
+          <option value="10000" selected>10,000</option>
+          <option value="50000">50,000</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="sim-mode">Resolution</label>
+        <select id="sim-mode">
+          <option value="per-model" selected>One model at a time</option>
+          <option value="all-dice">All dice at once</option>
+        </select>
+      </div>
+      <button class="primary" id="btn-simulate">Run simulation</button>
+      <span class="spacer"></span>
+      <span class="muted" id="sim-status"></span>
+    </div>
+
+    <div class="note">
+      Global modifiers apply to every attack. Per-weapon settings live on each attacker row.
+    </div>
+    <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); max-width: 660px;">
+      <div class="field">
+        <label for="opt-hit-mod">Hit modifier</label>
+        <select id="opt-hit-mod">
+          <option value="0">None</option>
+          <option value="-1">-1 to hit</option>
+          <option value="-2">-2 to hit</option>
+          <option value="-3">-3 to hit</option>
+          <option value="1">+1 to hit</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="opt-wound-mod">Wound modifier</label>
+        <select id="opt-wound-mod">
+          <option value="0">None</option>
+          <option value="-1">-1 to wound</option>
+          <option value="-2">-2 to wound</option>
+          <option value="1">+1 to wound</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="opt-save-mod">Save modifier</label>
+        <select id="opt-save-mod">
+          <option value="0">None</option>
+          <option value="-1">-1 to save</option>
+          <option value="-2">-2 to save</option>
+          <option value="1">+1 to save</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="opt-dr">Damage reduction</label>
+        <select id="opt-dr">
+          <option value="0">None</option>
+          <option value="-1">-1 damage</option>
+          <option value="-2">-2 damage</option>
+          <option value="-3">-3 damage</option>
+        </select>
+      </div>
+    </div>
+
+    <div id="results" style="margin-top:12px"></div>
+  </section>
+
+  <section class="panel span-2">
+    <h2>Distribution</h2>
+    <div class="toolbar">
+      <div class="field">
+        <label for="chart-metric">Metric</label>
+        <select id="chart-metric">
+          <option value="damage" selected>Damage per run</option>
+          <option value="kills">Models killed per run</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="chart-bins">Bins</label>
+        <select id="chart-bins">
+          <option value="auto" selected>Auto</option>
+          <option value="8">8</option>
+          <option value="15">15</option>
+          <option value="30">30</option>
+        </select>
+      </div>
+      <span class="spacer"></span>
+      <span class="muted" id="chart-note"></span>
+    </div>
+    <div class="chart-wrap">
+      <canvas id="chart"></canvas>
+      <div class="empty" id="chart-empty">Run a simulation to see the distribution.</div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  Estimates only — individual games vary. Not affiliated with Games Workshop.
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script>
+'use strict';
+
+/* ══════════════════════════════════════════════════════════════════════
+   40calc — Monte Carlo damage calculator
+   Rules baseline: Warhammer 40,000 10th edition core rules.
+   Attack sequence: hit roll → wound roll → save → Feel No Pain → damage.
+   ══════════════════════════════════════════════════════════════════════ */
+
+// ── Dice ──────────────────────────────────────────────────────────────
+// A single growing stream of d6 values, shared by every attack in a run.
+const Dice = {
+  _buf: null,
+  _pos: 0,
+  _grow() {
+    const want = Math.max(4096, this._buf ? this._buf.length * 2 : 4096);
+    const buf = new Uint32Array(want);
+    if (this._buf) buf.set(this._buf.subarray(0, this._pos));
+    for (let i = this._pos; i < want; i++) buf[i] = (Math.random() * 4294967296) >>> 0;
+    this._buf = buf;
+    this._pos = 0;
+  },
+  d6() {
+    if (!this._buf || this._pos >= this._buf.length) this._grow();
+    return 1 + (this._buf[this._pos++] % 6);
+  }
+};
+
+// ── Presets ─────────══════════════════════════════════════════════════
+const ATTACKER_PRESETS = [
+  { name: 'Intercessors', models: 10, attacks: 2, hits: 3, wound: 4, damage: 1,
+    hitReroll: 'none', woundReroll: 'none', autoHit: false,
+    lethal: false, critH: 6, sustained: false, susHits: 1,
+    devastating: false, lance: false, mortal: false },
+  { name: 'Terminators (lance)', models: 5, attacks: 2, hits: 3, wound: 3, damage: 3,
+    hitReroll: 'none', woundReroll: 'none', autoHit: false,
+    lethal: false, critH: 5, sustained: false, susHits: 1,
+    devastating: false, lance: true, mortal: false },
+  { name: 'Eradicators', models: 3, attacks: 3, hits: 3, wound: 4, damage: 4,
+    hitReroll: 'fail', woundReroll: 'none', autoHit: false,
+    lethal: false, critH: 5, sustained: false, susHits: 1,
+    devastating: false, lance: false, mortal: false },
+  { name: 'Hellblasters (dev. wounds)', models: 5, attacks: 3, hits: 3, wound: 4, damage: 3,
+    hitReroll: 'none', woundReroll: 'none', autoHit: false,
+    lethal: false, critH: 5, sustained: false, susHits: 1,
+    devastating: true, lance: false, mortal: false },
+  { name: 'Lascannon', models: 1, attacks: 6, wound: 2, damage: 6,
+    hitReroll: 'none', woundReroll: 'none', autoHit: true,
+    lethal: false, critH: 5, sustained: false, susHits: 1,
+    devastating: false, lance: false, mortal: false },
+  { name: 'Sustained hits weapon', models: 5, attacks: 3, hits: 3, wound: 4, damage: 1,
+    hitReroll: 'none', woundReroll: 'none', autoHit: false,
+    lethal: false, critH: 5, sustained: true, susHits: 1,
+    devastating: false, lance: false, mortal: false }
+];
+
+const DEFENDER_PRESETS = [
+  { name: 'Ork Boyz', models: 20, wounds: 1, armour: 6, invuln: 0, fnp: 0, saveReroll: 'none' },
+  { name: 'Intercessors', models: 10, wounds: 2, armour: 3, invuln: 0, fnp: 0, saveReroll: 'none' },
+  { name: 'Terminators', models: 5, wounds: 4, armour: 2, invuln: 4, fnp: 0, saveReroll: 'none' },
+  { name: 'Daemon Prince (FNP 5+)', models: 1, wounds: 10, armour: 2, invuln: 3, fnp: 5, saveReroll: 'none' },
+  { name: 'Knight', models: 1, wounds: 12, armour: 3, invuln: 5, fnp: 0, saveReroll: 'none' }
+];
+
+// ── Model ─────────════════════════════════════════════════════════════
+let _uid = 0;
+function uid() { return 'u' + (++_uid); }
+
+function num(v, min, max) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return min;
+  return Math.max(min, Math.min(max, Math.round(n)));
+}
+
+// A weapon profile. `attacks` is per model, so shots = models * attacks.
+function newAttacker(src) {
+  const p = src || { name: 'New weapon', models: 5, attacks: 2, hits: 3, wound: 4, damage: 1 };
+  return {
+    id: uid(),
+    name: p.name,
+    models: num(p.models, 1, 999),
+    attacks: num(p.attacks, 1, 99),
+    hits: num(p.hits, 2, 6),          // hit roll needed
+    wound: num(p.wound, 2, 6),        // wound roll needed
+    damage: num(p.damage, 0, 50),
+    hitReroll: p.hitReroll || 'none', // none | fail | all
+    woundReroll: p.woundReroll || 'none',
+    autoHit: !!p.autoHit,             // no hit roll (Blast-type weapons)
+    lethal: !!p.lethal,               // critical hits always wound
+    critH: num(p.critH, 2, 6),        // unmodified hit roll that crits
+    sustained: !!p.sustained,         // critical hits score extra hits
+    susHits: num(p.susHits, 1, 6),
+    devastating: !!p.devastating,      // critical hits deal mortal wounds
+    lance: !!p.lance,                 // reroll all hit rolls
+    mortal: !!p.mortal                // wounds ignore saves and Feel No Pain
+  };
+}
+
+function newDefender(src) {
+  const p = src || { name: 'New unit', models: 5, wounds: 2, armour: 3 };
+  return {
+    id: uid(),
+    name: p.name,
+    models: num(p.models, 1, 999),
+    wounds: num(p.wounds, 1, 99),
+    armour: num(p.armour, 0, 6),      // 0 = no armour save
+    invuln: num(p.invuln, 0, 6),      // 0 = no invulnerable save
+    fnp: num(p.fnp, 0, 6),            // 0 = no Feel No Pain
+    saveReroll: p.saveReroll || 'none'
+  };
+}
+
+// ── Attack resolution ─────────════════════════════════════════════════
+// Resolves a batch of attacks from one weapon against one defender model
+// with `hp` wounds remaining. Returns { landed, hits, shots } where landed
+// is capped at the wounds left, so overkill is wasted.
+//
+// glo carries the global modifiers plus the defender's Feel No Pain.
+function resolveWeapon(w, shots, hp, glo) {
+  let landed = 0;
+  let hits = 0;
+  let crits = 0;
+  let rolled = 0;
+
+  for (let s = 0; s < shots; s++) {
+    if (hp <= 0) break;
+    rolled++;
+
+    // 1. Hit roll. Auto-hit weapons skip it; critical hits are compared
+    //    against the unmodified roll, so dice are still rolled when a
+    //    critical-driven ability is present.
+    let hitVal;
+    if (w.autoHit) {
+      hitVal = 6;
+    } else {
+      hitVal = Dice.d6();
+      if (w.lance) {
+        const again = Dice.d6();
+        if (again > hitVal) hitVal = again;
+      } else if (w.hitReroll === 'all') {
+        hitVal = Math.max(hitVal, Dice.d6());
+      } else if (w.hitReroll === 'fail' && hitVal < w.hits) {
+        hitVal = Dice.d6();
+      }
+      if (hitVal + glo.hit < w.hits) continue;   // missed
+    }
+    hits++;
+
+    const crit = hitVal >= w.critH;
+    if (crit) crits++;
+
+    // 2. Wound roll, unless Lethal Hits makes it automatic.
+    let wounded = w.lethal && crit;
+    if (!wounded) {
+      let woundVal = Dice.d6();
+      if (w.woundReroll === 'all') {
+        woundVal = Math.max(woundVal, Dice.d6());
+      } else if (w.woundReroll === 'fail' && woundVal < w.wound) {
+        woundVal = Dice.d6();
+      }
+      wounded = woundVal + glo.wound >= w.wound;
+      if (!wounded) continue;
+    }
+
+    // 3. Damage. Devastating Wounds turn a critical hit into mortal wounds,
+    //    which ignore saves and Feel No Pain.
+    let dmg = w.damage;
+    let mortal = w.mortal || (w.devastating && crit);
+
+    // 4. Saves — the better of armour and invulnerable applies.
+    if (!mortal) {
+      const save = bestSave(glo);
+      if (save > 0) {
+        let sv = Dice.d6();
+        if (glo.saveReroll === 'all') sv = Math.max(sv, Dice.d6());
+        // Reroll saves that SUCCEED (the roll meets the save), not those
+        // that already failed.
+        else if (glo.saveReroll === 'fail' && sv + glo.save >= save) sv = Dice.d6();
+        if (sv + glo.save >= save) continue;     // save succeeded
+      }
+
+      // 5. Feel No Pain.
+      if (glo.fnp > 0) {
+        const f = Dice.d6();
+        if (f >= glo.fnp) continue;
+      }
+    }
+
+    // 6. Damage reduction.
+    if (glo.dr !== 0) dmg = Math.max(0, dmg + glo.dr);
+    if (dmg === 0) continue;
+
+    const applied = Math.min(dmg, hp);
+    landed += applied;
+    hp -= applied;
+  }
+
+  return { landed, hits, crits, shots: rolled };
+}
+
+// The best applicable save: the lower (better) of armour and invulnerable,
+// or 0 when the defender has neither.
+function bestSave(glo) {
+  const armour = glo.armour > 0 ? glo.armour : 99;
+  const invuln = glo.invuln > 0 ? glo.invuln : 99;
+  return Math.min(armour, invuln) > 6 ? 0 : Math.min(armour, invuln);
+}
+
+// ── One run ─────────══════════════════════════════════════════════════
+// 'per-model': attackers fire at one model until it dies, then move to the
+//   next. Overkill on the current model is wasted.
+// 'all-dice': every shot rolls against the unit as a whole, so damage past
+//   the unit's remaining wounds is not wasted.
+function runOnce(attackers, defenders, glo, mode) {
+  let damage = 0;
+  let kills = 0;
+  const perWeapon = new Map();
+
+  for (const d of defenders) {
+    if (d.models <= 0) continue;
+
+    // Feel No Pain and save rerolls belong to the defender being attacked.
+    const dg = Object.assign({}, glo, { fnp: d.fnp, saveReroll: d.saveReroll,
+      armour: d.armour, invuln: d.invuln });
+    const hpTotal = d.wounds * d.models;
+
+    if (mode === 'all-dice') {
+      let unitDmg = 0;
+      for (const w of attackers) {
+        const baseShots = w.models * w.attacks;
+        // Resolve the base pool once, then spend only the extra attacks that
+        // Sustained Hits grants — the base shots must not be rolled again.
+        const res = resolveWeapon(w, baseShots, hpTotal, dg);
+        unitDmg += res.landed;
+        accumulate(perWeapon, w, res);
+        let extra = w.sustained ? res.crits * w.susHits : 0;
+        while (extra > 0) {
+          const batch = Math.min(20, extra);
+          const r2 = resolveWeapon(w, batch, hpTotal, dg);
+          unitDmg += r2.landed;
+          accumulate(perWeapon, w, r2);
+          extra -= r2.shots;
+          if (w.sustained && r2.crits > 0) extra += r2.crits * w.susHits;
+          if (r2.shots === 0) break;
+        }
+      }
+      const applied = Math.min(unitDmg, hpTotal);
+      const killed = Math.min(Math.floor(applied / d.wounds), d.models);
+      damage += applied;
+      kills += killed;
+      d.models -= killed;
+      continue;
+    }
+
+    // per-model: walk through the unit one model at a time, resolving the
+    // base pool shot by shot so a kill is detected immediately. Any extra
+    // attacks granted by Sustained Hits are spent after the base pool.
+    // alive counts the models still standing, including the current one.
+    let alive = d.models;
+    let woundsLeft = d.wounds;
+    for (const w of attackers) {
+      let pending = w.models * w.attacks;   // base shots still to resolve
+      let extra = 0;                         // Sustained Hits grants
+      while (pending > 0 || extra > 0) {
+        if (woundsLeft <= 0) {
+          // The current model has died; move on to the next one.
+          alive--;
+          if (alive <= 0) break;
+          woundsLeft = d.wounds;
+        }
+        const batch = Math.max(1, Math.min(pending + extra, 20));
+        const res = resolveWeapon(w, batch, woundsLeft, dg);
+        accumulate(perWeapon, w, res);
+        // Damage past the current model's remaining wounds is wasted, and
+        // the unit can never lose more wounds than it started with.
+        const applied = Math.min(res.landed, woundsLeft);
+        woundsLeft -= applied;
+        damage += applied;
+        pending = Math.max(0, pending - res.shots);
+        extra = Math.max(0, extra - res.shots);
+        if (w.sustained && res.crits > 0) extra += res.crits * w.susHits;
+        if (res.shots === 0) break;
+      }
+    }
+    // If the final attack killed the last model, woundsLeft is 0 and no
+    // further decrement happens, so account for it here.
+    if (woundsLeft <= 0 && alive > 0) alive--;
+    const killed = d.models - alive;
+    kills += killed;
+    d.models -= killed;
+  }
+
+  return { damage, kills, perWeapon };
+}
+
+function accumulate(map, w, res) {
+  let e = map.get(w.id);
+  if (!e) { e = { name: w.name, shots: 0, hits: 0, dmg: 0 }; map.set(w.id, e); }
+  e.shots += res.shots;
+  e.hits += res.hits;
+  e.dmg += res.landed;
+}
+
+function simulate(attackers, defenders, glo, mode, runs) {
+  const damage = new Array(runs);
+  const kills = new Array(runs);
+  const perWeapon = new Map();
+  const pool = defenders.map(d => Object.assign({}, d, { orig: d.models }));
+
+  for (let r = 0; r < runs; r++) {
+    for (const d of pool) d.models = d.orig;
+    const res = runOnce(attackers, pool, glo, mode);
+    damage[r] = res.damage;
+    kills[r] = res.kills;
+    for (const [id, e] of res.perWeapon) {
+      let t = perWeapon.get(id);
+      if (!t) { t = { name: e.name, shots: 0, hits: 0, dmg: 0 }; perWeapon.set(id, t); }
+      t.shots += e.shots; t.hits += e.hits; t.dmg += e.dmg;
+    }
+  }
+
+  for (const e of perWeapon.values()) {
+    e.shots /= runs; e.hits /= runs; e.dmg /= runs;
+  }
+  return { damage, kills, perWeapon: [...perWeapon.values()] };
+}
+
+// ── Rendering ─────────════════════════════════════════════════════════
+const $ = id => document.getElementById(id);
+const state = { attackers: [], defenders: [], results: null, chart: null };
+
+const SAVE_OPTS = [['0', '—'], ['2', '2+'], ['3', '3+'], ['4', '4+'], ['5', '5+'], ['6', '6+']];
+const REROLL_OPTS = [['none', 'None'], ['fail', 'Reroll failures'], ['all', 'Reroll all']];
+const HIT_OPTS = [['2', '2+'], ['3', '3+'], ['4', '4+'], ['5', '5+'], ['6', '6+']];
+
+function esc(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function selectField(label, field, value, opts) {
+  const body = opts.map(([v, t]) =>
+    `<option value="${v}"${String(v) === String(value) ? ' selected' : ''}>${esc(t)}</option>`).join('');
+  return `<div class="field">
+    <label>${esc(label)}</label>
+    <select data-f="${field}">${body}</select>
+  </div>`;
+}
+
+function numberField(label, field, value, min, max) {
+  return `<div class="field">
+    <label>${esc(label)}</label>
+    <input type="number" data-f="${field}" value="${value}" min="${min}" max="${max}" step="1">
+  </div>`;
+}
+
+function renderAttackers() {
+  const host = $('attackers');
+  const models = state.attackers.reduce((n, w) => n + w.models, 0);
+  const shots = state.attackers.reduce((n, w) => n + w.models * w.attacks, 0);
+  $('attacker-count').textContent = state.attackers.length
+    ? `${models} models · ${shots} attacks` : '';
+
+  if (!state.attackers.length) {
+    host.innerHTML = '<p class="muted">No attackers. Add a unit or load a preset.</p>';
+    return;
+  }
+
+  host.innerHTML = '';
+  state.attackers.forEach(w => {
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.innerHTML = `
+      <div class="head">
+        <div class="name"><input type="text" data-f="name" value="${esc(w.name)}"></div>
+        <div class="btns">
+          <button class="ghost icon" data-act="up" title="Move up">▲</button>
+          <button class="ghost icon" data-act="down" title="Move down">▼</button>
+          <button class="ghost icon" data-act="dup" title="Duplicate">⧉</button>
+          <button class="ghost icon" data-act="del" title="Remove">✕</button>
+        </div>
+      </div>
+      <div class="grid">
+        ${numberField('Models', 'models', w.models, 1, 999)}
+        ${numberField('Attacks', 'attacks', w.attacks, 1, 99)}
+        ${selectField('Hits on', 'hits', w.hits, HIT_OPTS)}
+        ${selectField('Wounds on', 'wound', w.wound, HIT_OPTS)}
+        ${numberField('Damage', 'damage', w.damage, 0, 50)}
+        ${selectField('Hit rerolls', 'hitReroll', w.hitReroll, REROLL_OPTS)}
+        ${selectField('Wound rerolls', 'woundReroll', w.woundReroll, REROLL_OPTS)}
+      </div>
+      <div class="checks">
+        <label class="check${w.autoHit ? ' on' : ''}" title="No hit roll needed (Blast-type weapons)">
+          <input type="checkbox" data-f="autoHit"${w.autoHit ? ' checked' : ''}> Auto-hit
+        </label>
+        <label class="check${w.lethal ? ' on' : ''}" title="Critical hits always wound">
+          <input type="checkbox" data-f="lethal"${w.lethal ? ' checked' : ''}> Lethal Hits
+        </label>
+        <label class="check${w.sustained ? ' on' : ''}" title="Critical hits score extra attacks">
+          <input type="checkbox" data-f="sustained"${w.sustained ? ' checked' : ''}> Sustained Hits
+        </label>
+        <label class="check${w.devastating ? ' on' : ''}" title="Critical hits deal mortal wounds">
+          <input type="checkbox" data-f="devastating"${w.devastating ? ' checked' : ''}> Devastating Wounds
+        </label>
+        <label class="check${w.lance ? ' on' : ''}" title="Reroll all hit rolls">
+          <input type="checkbox" data-f="lance"${w.lance ? ' checked' : ''}> Lance
+        </label>
+        <label class="check${w.mortal ? ' on' : ''}" title="Ignore saves and Feel No Pain">
+          <input type="checkbox" data-f="mortal"${w.mortal ? ' checked' : ''}> Mortal wounds
+        </label>
+      </div>
+      ${(w.lethal || w.sustained || w.devastating) ? `
+      <div class="abils">
+        <div class="abil">
+          <label>Critical hit on</label>
+          ${selectField('', 'critH', w.critH, HIT_OPTS)}
+        </div>
+        ${w.sustained ? `
+        <div class="abil">
+          <label>Extra hits per crit</label>
+          ${selectField('', 'susHits', w.susHits, HIT_OPTS)}
+        </div>` : ''}
+      </div>` : ''}
+    `;
+    wire(card, w, state.attackers, renderAttackers);
+    host.appendChild(card);
+  });
+}
+
+function renderDefenders() {
+  const host = $('defenders');
+  const models = state.defenders.reduce((n, d) => n + d.models, 0);
+  const wounds = state.defenders.reduce((n, d) => n + d.models * d.wounds, 0);
+  $('defender-count').textContent = state.defenders.length
+    ? `${models} models · ${wounds} wounds` : '';
+
+  if (!state.defenders.length) {
+    host.innerHTML = '<p class="muted">No defenders. Add a unit or load a preset.</p>';
+    return;
+  }
+
+  host.innerHTML = '';
+  state.defenders.forEach(d => {
+    const card = document.createElement('div');
+    card.className = 'card def';
+    card.innerHTML = `
+      <div class="head">
+        <div class="name"><input type="text" data-f="name" value="${esc(d.name)}"></div>
+        <div class="btns">
+          <button class="ghost icon" data-act="up" title="Move up">▲</button>
+          <button class="ghost icon" data-act="down" title="Move down">▼</button>
+          <button class="ghost icon" data-act="dup" title="Duplicate">⧉</button>
+          <button class="ghost icon" data-act="del" title="Remove">✕</button>
+        </div>
+      </div>
+      <div class="grid">
+        ${numberField('Models', 'models', d.models, 1, 999)}
+        ${numberField('Wounds', 'wounds', d.wounds, 1, 99)}
+        ${selectField('Armour save', 'armour', d.armour, SAVE_OPTS)}
+        ${selectField('Invuln save', 'invuln', d.invuln, SAVE_OPTS)}
+        ${selectField('Feel no pain', 'fnp', d.fnp, SAVE_OPTS)}
+        ${selectField('Save rerolls', 'saveReroll', d.saveReroll, REROLL_OPTS)}
+      </div>
+    `;
+    wire(card, d, state.defenders, renderDefenders);
+    host.appendChild(card);
+  });
+}
+
+// Binds input handling for a unit card.
+function wire(card, obj, list, rerender) {
+  card.addEventListener('input', e => {
+    const f = e.target.dataset.f;
+    if (!f) return;
+    if (e.target.type === 'checkbox') {
+      obj[f] = e.target.checked;
+      rerender();
+    } else if (f === 'name') {
+      obj[f] = e.target.value;
+    } else {
+      obj[f] = Number(e.target.value);
+    }
+  });
+  card.addEventListener('change', e => {
+    const f = e.target.dataset.f;
+    if (!f || e.target.type === 'checkbox') return;
+    obj[f] = e.target.tagName === 'SELECT' ? e.target.value : Number(e.target.value);
+    rerender();
+  });
+  card.addEventListener('click', e => {
+    const act = e.target.dataset.act;
+    if (!act) return;
+    const i = list.indexOf(obj);
+    if (i < 0) return;
+    if (act === 'del') list.splice(i, 1);
+    if (act === 'dup') list.splice(i + 1, 0, Object.assign({}, obj, { id: uid() }));
+    if (act === 'up' && i > 0) [list[i - 1], list[i]] = [list[i], list[i - 1]];
+    if (act === 'down' && i < list.length - 1) [list[i + 1], list[i]] = [list[i], list[i + 1]];
+    rerender();
+  });
+}
+
+// ── Global options ─────────════════════════════════════════════════════
+function readGlobals() {
+  return {
+    hit: Number($('opt-hit-mod').value) || 0,
+    wound: Number($('opt-wound-mod').value) || 0,
+    save: Number($('opt-save-mod').value) || 0,
+    dr: Number($('opt-dr').value) || 0,
+    // Feel No Pain and save rerolls are per defender; applied in runOnce.
+    fnp: 0,
+    saveReroll: 'none',
+    armour: 0,
+    invuln: 0
+  };
+}
+
+// ── Simulation driver ─────────════════════════════════════════════════
+function onSimulate() {
+  const attackers = state.attackers.filter(w => w.models > 0 && w.attacks > 0);
+  const defenders = state.defenders.filter(d => d.models > 0 && d.wounds > 0);
+  const host = $('results');
+
+  if (!attackers.length || !defenders.length) {
+    host.innerHTML = '<div class="warn">Add at least one attacking weapon and one defending unit first.</div>';
+    $('sim-status').textContent = '';
+    $('chart-empty').textContent = 'Run a simulation to see the distribution.';
+    return;
+  }
+
+  const runs = Number($('sim-runs').value);
+  const mode = $('sim-mode').value;
+  const glo = readGlobals();
+
+  const t0 = performance.now();
+  const res = simulate(attackers, defenders, glo, mode, runs);
+  const ms = performance.now() - t0;
+
+  state.results = { ...res, mode, runs, attackers, defenders, glo };
+  renderResults();
+  renderChart();
+  $('sim-status').textContent = `${runs.toLocaleString()} runs · ${ms.toFixed(0)} ms`;
+}
+
+function fmt(n, dp) {
+  return Number(n).toFixed(dp === undefined ? 1 : dp);
+}
+
+function renderResults() {
+  const r = state.results;
+  const mean = a => a.reduce((x, y) => x + y, 0) / a.length;
+  const sorted = a => a.slice().sort((x, y) => x - y);
+  const quantile = (a, p) => {
+    const s = sorted(a);
+    return s[Math.min(s.length - 1, Math.max(0, Math.floor(p * (s.length - 1))))];
+  };
+  const sd = a => {
+    const m = mean(a);
+    return Math.sqrt(mean(a.map(v => (v - m) * (v - m))));
+  };
+
+  const totalModels = r.defenders.reduce((n, d) => n + d.models, 0);
+  const totalWounds = r.defenders.reduce((n, d) => n + d.models * d.wounds, 0);
+  const avgDmg = mean(r.damage);
+  const avgKills = mean(r.kills);
+  const zeroRuns = r.damage.filter(v => v === 0).length;
+
+  let html = `
+    <div class="stats">
+      <div class="stat"><div class="v">${fmt(avgDmg)}</div><div class="l">Avg damage</div></div>
+      <div class="stat"><div class="v">${fmt(avgKills, 2)}</div><div class="l">Avg models killed</div></div>
+      <div class="stat"><div class="v">${(100 * avgDmg / Math.max(1, totalWounds)).toFixed(0)}%</div><div class="l">Of wounds removed</div></div>
+      <div class="stat"><div class="v">${(100 * avgKills / Math.max(1, totalModels)).toFixed(0)}%</div><div class="l">Of models killed</div></div>
+      <div class="stat"><div class="v">${fmt(quantile(r.damage, 0.5))}</div><div class="l">Median damage</div></div>
+      <div class="stat"><div class="v">${(100 * zeroRuns / r.runs).toFixed(0)}%</div><div class="l">Runs doing nothing</div></div>
+    </div>
+    <p class="muted" style="margin-top:9px">
+      Damage σ ${fmt(sd(r.damage))} · range ${Math.min(...r.damage)}–${Math.max(...r.damage)} ·
+      kills range ${Math.min(...r.kills)}–${Math.max(...r.kills)} ·
+      defenders started with ${totalModels} models / ${totalWounds} wounds.
+    </p>
+  `;
+
+  if (r.perWeapon.length) {
+    const rows = r.perWeapon.map(e => `
+      <tr>
+        <td>${esc(e.name)}</td>
+        <td>${fmt(e.shots, 1)}</td>
+        <td>${fmt(e.hits, 1)}</td>
+        <td>${e.shots ? (100 * e.hits / e.shots).toFixed(0) + '%' : '—'}</td>
+        <td>${fmt(e.dmg, 1)}</td>
+        <td>${avgDmg ? (100 * e.dmg / avgDmg).toFixed(0) + '%' : '—'}</td>
+      </tr>`).join('');
+    const shots = r.perWeapon.reduce((n, e) => n + e.shots, 0);
+    const hits = r.perWeapon.reduce((n, e) => n + e.hits, 0);
+    const dmg = r.perWeapon.reduce((n, e) => n + e.dmg, 0);
+    html += `
+      <h3 class="sect">Per-weapon breakdown</h3>
+      <div class="tbl-scroll"><table>
+        <thead><tr>
+          <th>Weapon</th><th>Attacks</th><th>Hits</th><th>Hit rate</th>
+          <th>Damage</th><th>Share</th>
+        </tr></thead>
+        <tbody>${rows}</tbody>
+        <tfoot><tr>
+          <td>Total</td><td>${fmt(shots, 1)}</td><td>${fmt(hits, 1)}</td>
+          <td>${shots ? (100 * hits / shots).toFixed(0) + '%' : '—'}</td>
+          <td>${fmt(dmg, 1)}</td><td>100%</td>
+        </tr></tfoot>
+      </table></div>
+    `;
+  }
+
+  $('results').innerHTML = html;
+}
+
+// ── Chart ─────────════════════════════════════════════════════════════
+function renderChart() {
+  const r = state.results;
+  if (!r) return;
+
+  const metric = $('chart-metric').value;
+  const samples = metric === 'kills' ? r.kills : r.damage;
+  const max = Math.max(...samples);
+  const min = Math.min(...samples);
+  const span = max - min;
+
+  let bins = $('chart-bins').value === 'auto'
+    ? Math.max(1, Math.min(30, span + 1))
+    : Number($('chart-bins').value);
+  if (span === 0) bins = 1;
+
+  const width = span / bins || 1;
+  const counts = new Array(bins).fill(0);
+  for (const v of samples) {
+    let idx = Math.floor((v - min) / width);
+    if (idx >= bins) idx = bins - 1;
+    if (idx < 0) idx = 0;
+    counts[idx]++;
+  }
+
+  const labels = counts.map((_, i) => {
+    const lo = Math.round(min + i * width);
+    const hi = Math.round(min + (i + 1) * width);
+    return lo === hi ? String(lo) : `${lo}–${hi}`;
+  });
+
+  $('chart-empty').style.display = 'none';
+  $('chart-note').textContent =
+    `${bins} bin${bins === 1 ? '' : 's'} · ${metric === 'kills' ? 'models killed' : 'damage'} per run`;
+
+  if (typeof Chart === 'undefined') {
+    $('chart-empty').style.display = 'block';
+    $('chart-empty').textContent =
+      'Chart.js could not load (offline?). The numbers above are still accurate.';
+    return;
+  }
+
+  if (state.chart) state.chart.destroy();
+  state.chart = new Chart($('chart').getContext('2d'), {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [{
+        label: metric === 'kills' ? 'Models killed' : 'Damage',
+        data: counts,
+        backgroundColor: 'rgba(139,0,0,0.7)',
+        borderColor: '#c9a96e',
+        borderWidth: 1
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            title: items => `${metric === 'kills' ? 'Kills' : 'Damage'} ${items[0].label}`,
+            label: item => {
+              const pct = (100 * item.parsed.y / samples.length).toFixed(1);
+              return `${item.parsed.y.toLocaleString()} runs (${pct}%)`;
+            }
+          }
+        }
+      },
+      scales: {
+        x: {
+          title: { display: true, text: metric === 'kills' ? 'Models killed per run' : 'Damage per run', color: '#8d806d' },
+          ticks: { color: '#8d806d', autoSkipPadding: 6, maxRotation: 60 },
+          grid: { color: 'rgba(255,255,255,0.05)' }
+        },
+        y: {
+          beginAtZero: true,
+          title: { display: true, text: 'Runs', color: '#8d806d' },
+          ticks: { color: '#8d806d', precision: 0 },
+          grid: { color: 'rgba(255,255,255,0.05)' }
+        }
+      }
+    }
+  });
+}
+
+// ── Presets ─────────══════════════════════════════════════════════════
+function fillPresets() {
+  $('preset-attacker').innerHTML =
+    '<option value="">Load attacker preset…</option>' +
+    ATTACKER_PRESETS.map((p, i) => `<option value="${i}">${esc(p.name)}</option>`).join('');
+  $('preset-defender').innerHTML =
+    '<option value="">Load defender preset…</option>' +
+    DEFENDER_PRESETS.map((p, i) => `<option value="${i}">${esc(p.name)}</option>`).join('');
+}
+
+// ── Init ─────────════════════════════════════════════════════════════
+function init() {
+  fillPresets();
+
+  // Start with one of each so the tool is usable immediately.
+  state.attackers = [newAttacker(ATTACKER_PRESETS[0])];
+  state.defenders = [newDefender(DEFENDER_PRESETS[1])];
+  renderAttackers();
+  renderDefenders();
+
+  $('preset-attacker').addEventListener('change', e => {
+    if (e.target.value === '') return;
+    state.attackers.push(newAttacker(ATTACKER_PRESETS[Number(e.target.value)]));
+    e.target.value = '';
+    renderAttackers();
+  });
+  $('preset-defender').addEventListener('change', e => {
+    if (e.target.value === '') return;
+    state.defenders.push(newDefender(DEFENDER_PRESETS[Number(e.target.value)]));
+    e.target.value = '';
+    renderDefenders();
+  });
+
+  $('btn-add-attacker').addEventListener('click', () => {
+    state.attackers.push(newAttacker(null));
+    renderAttackers();
+  });
+  $('btn-add-defender').addEventListener('click', () => {
+    state.defenders.push(newDefender(null));
+    renderDefenders();
+  });
+  $('btn-clear-attackers').addEventListener('click', () => {
+    state.attackers = []; renderAttackers();
+  });
+  $('btn-clear-defenders').addEventListener('click', () => {
+    state.defenders = []; renderDefenders();
+  });
+
+  $('btn-simulate').addEventListener('click', onSimulate);
+  $('chart-metric').addEventListener('change', renderChart);
+  $('chart-bins').addEventListener('change', renderChart);
+
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+}
+
+document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>
