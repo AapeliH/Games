@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Damage simulator</title>
+<meta name="description" content="A tabletop wargame damage calculator that runs thousands of simulated attack sequences. Enter a defending unit's toughness, save, wounds and model count, add attacking weapon profiles with abilities like lethal hits or sustained hits, and see charts of how many models die and how much damage lands. Works like a dice-odds or mathhammer calculator for sci-fi miniatures games.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f3f2ef,#101215);--panel:light-dark(#ffffff,#191c21);--line:light-dark(#dcd9d3,#2b2f36);
+--ink:light-dark(#16181c,#ece7de);--mute:light-dark(#5d6068,#a19d96);
+--band:#86161f;--bandink:#fbeeee;--acc:light-dark(#c4232f,#ef4b55);--bar:light-dark(#2d3440,#8d97a8);--field:light-dark(#f7f6f3,#121418)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;line-height:1.05;margin:0}
+header{background:var(--band);color:var(--bandink)}
+header .in{max-width:1240px;margin:auto;padding:18px 16px;display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between}
+header h1{font-size:clamp(32px,5vw,46px)}
+header p{margin:2px 0 0;opacity:.85;font-size:15px}
+.runbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.runbar label{font-size:14px;display:flex;gap:6px;align-items:center}
+.runbar select{background:#0000;color:inherit;border-color:#fbeeee88}
+.runbar select option{color:#16181c}
+main{max-width:1240px;margin:auto;padding:16px;display:grid;gap:16px;grid-template-areas:"res" "inp"}
+@media(min-width:980px){main{grid-template-columns:minmax(0,470px) minmax(0,1fr);grid-template-areas:"inp res";align-items:start}#res{position:sticky;top:16px}}
+#inp{grid-area:inp;display:grid;gap:16px}#res{grid-area:res;display:grid;gap:16px}
+section,.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px}
+h2{font-size:26px;margin-bottom:10px}
+h3{font-size:20px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:8px 10px}
+label.f{display:flex;flex-direction:column;font-size:13px;color:var(--mute);gap:2px}
+label.f.wide{grid-column:span 2}
+input,select,button{font:inherit;font-size:16px}
+input[type=text],input[type=number],select{width:100%;min-height:40px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--field);color:var(--ink)}
+input:focus-visible,select:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.checks{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.chk{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:14px;cursor:pointer;min-height:40px;user-select:none}
+.chk input{width:18px;height:18px;accent-color:var(--acc);margin:0}
+.chk:has(input:checked){border-color:var(--acc);background:color-mix(in srgb,var(--acc) 12%,transparent)}
+button{min-height:44px;padding:8px 16px;border-radius:6px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;font-weight:600}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+header button.pri{background:#fbeeee;color:var(--band);border-color:#fbeeee}
+button.ghost{background:none;border-color:transparent;color:var(--mute);padding:8px 10px}
+.whead{display:flex;gap:8px;align-items:center;margin-bottom:10px}
+.whead input{font-weight:600}
+details{margin-top:10px}
+summary{cursor:pointer;font-size:14px;color:var(--mute);padding:6px 0;min-height:32px}
+.weapon+.weapon{margin-top:12px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}
+.fig b{display:block;font:700 clamp(32px,4.4vw,46px)/1 "Barlow Condensed",sans-serif}
+.fig span{font-size:14px;color:var(--mute)}
+.fig.hot b{color:var(--acc)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.tabs button{min-height:38px;padding:6px 12px;font-size:15px}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#chart{width:100%;height:300px;display:block}
+#readout{min-height:24px;font-size:15px;color:var(--mute)}
+.bars{display:grid;gap:6px}
+.brow{display:grid;grid-template-columns:110px minmax(0,1fr) 64px;gap:10px;align-items:center;font-size:14px}
+.brow .tr{background:var(--field);border-radius:4px;height:22px;overflow:hidden}
+.brow .tr i{display:block;height:100%;background:var(--bar)}
+.brow .tr i.a{background:var(--acc)}
+.brow em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums}
+.note{font-size:13px;color:var(--mute)}
+.err{color:var(--acc);font-size:14px}
+svg text{font:13px Barlow,sans-serif;fill:var(--mute)}
+@media(prefers-reduced-motion:no-preference){.brow .tr i{transition:width .25s}}
+</style>
+</head>
+<body>
+<header><div class="in">
+  <div><h1>Damage simulator</h1><p>Roll the full attack sequence thousands of times and see what actually dies.</p></div>
+  <div class="runbar">
+    <label>Runs <select id="iters"><option>2000</option><option selected>10000</option><option>50000</option></select></label>
+    <button class="pri" id="run">Run again</button>
+  </div>
+</div></header>
+
+<main>
+<div id="inp">
+  <section>
+    <div class="row" style="justify-content:space-between;margin-bottom:10px"><h2 style="margin:0">Defender</h2>
+      <select id="preset" aria-label="Defender preset" style="width:auto"><option value="">Load a defender…</option></select></div>
+    <div id="def"></div>
+  </section>
+  <section>
+    <div class="row" style="justify-content:space-between;margin-bottom:10px"><h2 style="margin:0">Attacker</h2>
+      <button id="add">Add weapon</button></div>
+    <div id="weapons"></div>
+    <p class="note">Dice fields accept 3, D3, D6, 2D6, D6+1 and so on. AP can be written as 2 or −2.</p>
+  </section>
+</div>
+
+<div id="res">
+  <section>
+    <div class="figs" id="figs"></div>
+  </section>
+  <section>
+    <div class="tabs" id="tabs">
+      <button data-v="kills" aria-pressed="true">Models killed</button>
+      <button data-v="dmg" aria-pressed="false">Damage dealt</button>
+      <span style="flex:1"></span>
+      <button data-m="exact" aria-pressed="true">Exactly</button>
+      <button data-m="atleast" aria-pressed="false">At least</button>
+    </div>
+    <svg id="chart" role="img" aria-label="Distribution chart"></svg>
+    <div id="readout"></div>
+  </section>
+  <section>
+    <h3 style="margin-bottom:10px">Average per attack step</h3>
+    <div class="bars" id="funnel"></div>
+    <h3 style="margin:16px 0 10px">Damage by weapon</h3>
+    <div class="bars" id="byw"></div>
+  </section>
+  <p class="note">Rules follow the 10th edition attack sequence (hit, wound, save, damage, feel no pain, no spill-over of excess damage, Devastating Wounds as unsaveable damage). The 11th edition core rules keep the same hit, wound and save rolls, but their changes to attack allocation and cover could not be confirmed in detail, so 10th edition handling is used for those.</p>
+</div>
+</main>
+
+<script id="sim">
+function dice(x){
+  const m=String(x).toUpperCase().replace(/\s/g,'').match(/^(?:(\d*)D(3|6))?([+-]?\d+)?$/);
+  if(!m||(!m[2]&&m[3]==null))return null;
+  return {n:m[2]?(m[1]?+m[1]:1):0,s:m[2]?+m[2]:0,k:m[3]?+m[3]:0};
+}
+const d6=()=>(Math.random()*6|0)+1;
+function roll(d){let t=d.k;for(let i=0;i<d.n;i++)t+=(Math.random()*d.s|0)+1;return t}
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function woundNeed(s,t){return s>=2*t?2:s>t?3:s===t?4:2*s<=t?6:5}
+
+// D: defender, W: weapons, N: runs. Returns histograms and per-step totals.
+function simulate(D,W,N){
+  const models=Math.max(1,D.models|0),wpm=Math.max(1,D.w|0);
+  const kills=new Array(models+1).fill(0),dmg=[];
+  const st={att:0,hit:0,wnd:0,uns:0,dmg:0},byw=W.map(()=>0);
+  const P=W.map(w=>{
+    const A=dice(w.a),Dd=dice(w.d);
+    if(!A||!Dd)return null;
+    const ap=Math.abs(+w.ap||0);
+    let save=(+D.sv||7)+ap;
+    if(D.cover&&!w.ignoresCover&&!((+D.sv||7)<=3&&ap===0))save-=1;
+    if(+D.inv)save=Math.min(save,+D.inv);
+    return {A,Dd,ap,save,
+      bonusA:(w.blast?Math.floor(models/5):0)+(w.half?(+w.rapid||0):0),
+      bonusD:w.half?(+w.melta||0):0,
+      hitMod:clamp((+w.hitMod||0)-(D.stealth?1:0),-1,1),
+      woundMod:clamp((+w.woundMod||0)-(D.minusWound?1:0),-1,1),
+      wneed:woundNeed(+w.s||1,+D.t||1),
+      critH:clamp(+w.critHit||6,2,6),critW:+w.anti?clamp(+w.anti,2,6):6,
+      rrW:w.twin?'fail':w.rrWound};
+  });
+  for(let it=0;it<N;it++){
+    let killed=0,rem=wpm,dealt=0,wiped=false;
+    for(let wi=0;wi<W.length&&!wiped;wi++){
+      const w=W[wi],p=P[wi];if(!p)continue;
+      let atks=0;for(let c=0;c<(w.count|0);c++)atks+=Math.max(0,roll(p.A)+p.bonusA);
+      st.att+=atks;
+      for(let a=0;a<atks&&!wiped;a++){
+        let hits=0,autoW=0;
+        if(w.torrent)hits=1;
+        else{
+          let r=d6();const ok=r=>r!==1&&(r>=p.critH||r+p.hitMod>=(+w.skill||7));
+          if((w.rrHit==='ones'&&r===1)||(w.rrHit==='fail'&&!ok(r)))r=d6();
+          if(ok(r)){
+            const crit=r>=p.critH;
+            if(crit&&w.lethal)autoW=1;else hits=1;
+            if(crit)hits+=(+w.sustained||0);
+          }
+        }
+        st.hit+=hits+autoW;
+        const wounds=[];
+        for(let i=0;i<autoW;i++)wounds.push(false);
+        for(let h=0;h<hits;h++){
+          let r=d6();const ok=r=>r!==1&&(r>=p.critW||r+p.woundMod>=p.wneed);
+          if((p.rrW==='ones'&&r===1)||(p.rrW==='fail'&&!ok(r)))r=d6();
+          if(ok(r))wounds.push(w.dev&&r>=p.critW);
+        }
+        st.wnd+=wounds.length;
+        for(const dev of wounds){
+          if(!dev&&p.save<=6){const r=d6();if(r!==1&&r>=p.save)continue}
+          st.uns++;
+          let d=roll(p.Dd)+p.bonusD;
+          if(D.dr)d=Math.max(1,d-1);
+          if(+D.fnp){let k=0;for(let j=0;j<d;j++)if(d6()<+D.fnp)k++;d=k}
+          const lost=Math.min(d,rem);rem-=lost;dealt+=lost;byw[wi]+=lost;
+          if(rem===0){killed++;if(killed>=models){wiped=true;break}rem=wpm}
+        }
+      }
+    }
+    kills[killed]++;dmg[dealt]=(dmg[dealt]||0)+1;st.dmg+=dealt;
+  }
+  for(let i=0;i<dmg.length;i++)dmg[i]=dmg[i]||0;
+  return {N,kills,dmg,st,byw,bad:P.map((p,i)=>p?null:W[i].name)};
+}
+</script>
+
+<script>
+{
+const KEY='dmgsim.v1';
+const PRESETS=[
+  {name:'Light infantry',models:10,t:3,sv:5,inv:0,w:1,fnp:0},
+  {name:'Line infantry',models:10,t:4,sv:3,inv:0,w:2,fnp:0},
+  {name:'Elite infantry',models:5,t:5,sv:2,inv:4,w:3,fnp:0},
+  {name:'Monster',models:1,t:9,sv:3,inv:5,w:12,fnp:6},
+  {name:'Battle tank',models:1,t:11,sv:2,inv:0,w:14,fnp:0}];
+const WDEF={name:'Weapon',count:1,a:'1',skill:3,s:4,ap:0,d:'1',torrent:false,lethal:false,dev:false,twin:false,ignoresCover:false,blast:false,half:false,sustained:0,anti:0,melta:0,rapid:0,hitMod:0,woundMod:0,rrHit:'none',rrWound:'none',critHit:6};
+const DDEF={...PRESETS[1],cover:false,stealth:false,minusWound:false,dr:false};
+let S={def:{...DDEF},weapons:[
+  {...WDEF,name:'Assault rifles',count:9,a:'2',s:4,ap:0},
+  {...WDEF,name:'Heavy cannon',count:1,a:'D6',s:9,ap:2,d:'3',blast:true},
+  {...WDEF,name:'Squad leader blade',count:1,a:'4',skill:2,s:5,ap:2,d:'2',lethal:true}],view:'kills',mode:'exact',iters:10000};
+let R=null;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+
+function num(label,k,v,attrs=''){return `<label class="f">${label}<input type="number" data-k="${k}" value="${esc(v)}" ${attrs}></label>`}
+function txt(label,k,v,cls=''){return `<label class="f ${cls}">${label}<input type="text" data-k="${k}" value="${esc(v)}" autocomplete="off"></label>`}
+function chk(label,k,v){return `<label class="chk"><input type="checkbox" data-k="${k}" ${v?'checked':''}>${label}</label>`}
+function sel(label,k,v,opts){return `<label class="f wide">${label}<select data-k="${k}">${opts.map(([o,t])=>`<option value="${o}" ${o===v?'selected':''}>${t}</option>`).join('')}</select></label>`}
+
+function renderDef(){
+  const d=S.def;
+  $('def').innerHTML=`<div class="grid">
+    ${txt('Unit name','name',d.name,'wide')}
+    ${num('Models','models',d.models,'min="1" max="60"')}
+    ${num('Toughness','t',d.t,'min="1" max="20"')}
+    ${num('Save (7 = none)','sv',d.sv,'min="2" max="7"')}
+    ${num('Invuln (0 = none)','inv',d.inv,'min="0" max="6"')}
+    ${num('Wounds each','w',d.w,'min="1" max="40"')}
+    ${num('Feel no pain (0 = none)','fnp',d.fnp,'min="0" max="6"')}
+  </div><div class="checks">
+    ${chk('In cover','cover',d.cover)}${chk('Stealth (−1 to hit)','stealth',d.stealth)}
+    ${chk('−1 to wound','minusWound',d.minusWound)}${chk('−1 damage','dr',d.dr)}</div>`;
+}
+function abilCount(w){return ['torrent','lethal','dev','twin','ignoresCover','blast','half'].filter(k=>w[k]).length+['sustained','anti','melta','rapid','hitMod','woundMod'].filter(k=>+w[k]).length+(w.rrHit!=='none')+(w.rrWound!=='none')+(+w.critHit!==6)}
+function renderWeapons(){
+  $('weapons').innerHTML=S.weapons.map((w,i)=>`<div class="card weapon" data-i="${i}">
+    <div class="whead"><input type="text" data-k="name" value="${esc(w.name)}" aria-label="Weapon name">
+      <button class="ghost" data-act="dup" aria-label="Duplicate ${esc(w.name)}">Copy</button>
+      <button class="ghost" data-act="del" aria-label="Remove ${esc(w.name)}">Remove</button></div>
+    <div class="grid">
+      ${num('Models','count',w.count,'min="0" max="60"')}
+      ${txt('Attacks','a',w.a)}
+      ${num('BS / WS','skill',w.skill,'min="2" max="6"')}
+      ${num('Strength','s',w.s,'min="1" max="30"')}
+      ${num('AP','ap',w.ap,'min="-6" max="6"')}
+      ${txt('Damage','d',w.d)}
+    </div>
+    <details ${abilCount(w)?'open':''}><summary>Abilities and modifiers${abilCount(w)?` · ${abilCount(w)} active`:''}</summary>
+      <div class="checks">
+        ${chk('Torrent','torrent',w.torrent)}${chk('Lethal hits','lethal',w.lethal)}${chk('Devastating wounds','dev',w.dev)}
+        ${chk('Twin-linked','twin',w.twin)}${chk('Ignores cover','ignoresCover',w.ignoresCover)}${chk('Blast','blast',w.blast)}
+        ${chk('Within half range','half',w.half)}</div>
+      <div class="grid" style="margin-top:10px">
+        ${num('Sustained hits','sustained',w.sustained,'min="0" max="6"')}
+        ${num('Anti (crit wound on)','anti',w.anti,'min="0" max="6"')}
+        ${num('Melta','melta',w.melta,'min="0" max="6"')}
+        ${num('Rapid fire','rapid',w.rapid,'min="0" max="12"')}
+        ${num('Crit hit on','critHit',w.critHit,'min="2" max="6"')}
+        ${num('Hit mod','hitMod',w.hitMod,'min="-1" max="1"')}
+        ${num('Wound mod','woundMod',w.woundMod,'min="-1" max="1"')}
+        ${sel('Re-roll hits','rrHit',w.rrHit,[['none','None'],['ones','Re-roll 1s'],['fail','Re-roll fails']])}
+        ${sel('Re-roll wounds','rrWound',w.rrWound,[['none','None'],['ones','Re-roll 1s'],['fail','Re-roll fails']])}
+      </div></details></div>`).join('');
+}
+
+const pct=x=>(x*100>=10||x===0?Math.round(x*100):(x*100).toFixed(1))+'%';
+const f1=x=>x.toFixed(x>=10?1:2);
+function renderResults(){
+  if(!R)return;
+  const {N,kills,dmg,st}=R,d=S.def;
+  const avgK=kills.reduce((s,c,i)=>s+c*i,0)/N,avgD=st.dmg/N,wipe=kills[kills.length-1]/N;
+  let acc=0,sure=0;for(let i=kills.length-1;i>=0;i--){acc+=kills[i];if(acc/N>=.8){sure=i;break}}
+  $('figs').innerHTML=[
+    ['Models killed on average',f1(avgK)+` <small style="font-size:.45em">of ${d.models}</small>`],
+    ['Damage dealt on average',f1(avgD)],
+    ['Chance to wipe the unit',pct(wipe),'hot'],
+    ['Kills you get 80% of the time',sure]].map(([l,v,c])=>`<div class="fig ${c||''}"><b>${v}</b><span>${l}</span></div>`).join('')
+    +(R.bad.some(Boolean)?`<p class="err" style="grid-column:1/-1">Check the dice for: ${R.bad.filter(Boolean).map(esc).join(', ')}</p>`:'');
+  const steps=[['Attacks',st.att],['Hits',st.hit],['Wounds',st.wnd],['Failed saves',st.uns],['Damage dealt',st.dmg]];
+  const mx=Math.max(1,...steps.map(s=>s[1]));
+  $('funnel').innerHTML=steps.map(([l,v],i)=>`<div class="brow"><span>${l}</span><div class="tr"><i class="${i===4?'a':''}" style="width:${v/mx*100}%"></i></div><em>${f1(v/N)}</em></div>`).join('');
+  const bm=Math.max(1e-9,...R.byw);
+  $('byw').innerHTML=S.weapons.map((w,i)=>`<div class="brow"><span>${esc(w.name)}</span><div class="tr"><i style="width:${(R.byw[i]||0)/bm*100}%"></i></div><em>${f1((R.byw[i]||0)/N)}</em></div>`).join('');
+  draw();
+}
+
+function series(){
+  const h=S.view==='kills'?R.kills:R.dmg,N=R.N;
+  let p=h.map(c=>c/N);
+  if(S.mode==='atleast'){let a=0;p=p.map((_,i)=>p.slice(i).reduce((s,x)=>s+x,0));}
+  return p;
+}
+function draw(){
+  const svg=$('chart');if(!R)return;
+  const W=svg.clientWidth||600,H=svg.clientHeight||300,pl=40,pb=28,pt=18,pr=6;
+  const p=series(),n=p.length,max=Math.max(...p,1e-9);
+  const top=max>.5?1:Math.ceil(max*10)/10||.1;
+  const bw=(W-pl-pr)/n,y=v=>pt+(H-pt-pb)*(1-v/top);
+  const h=S.view==='kills'?R.kills:R.dmg;let acc=0,med=0;for(let i=0;i<h.length;i++){acc+=h[i];if(acc>=R.N/2){med=i;break}}
+  const step=Math.max(1,Math.ceil(n/Math.max(1,Math.floor((W-pl)/32))));
+  let s='';
+  for(let t=0;t<=4;t++){const v=top*t/4;s+=`<line x1="${pl}" x2="${W-pr}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${pl-6}" y="${y(v)+4}" text-anchor="end">${Math.round(v*100)}%</text>`}
+  p.forEach((v,i)=>{
+    const x=pl+i*bw,g=Math.min(4,bw*.15);
+    s+=`<rect data-i="${i}" x="${x+g/2}" y="${y(v)}" width="${Math.max(1,bw-g)}" height="${Math.max(0,H-pb-y(v))}" fill="${i===med?'var(--acc)':'var(--bar)'}"/>`;
+    s+=`<rect data-i="${i}" x="${x}" y="${pt}" width="${bw}" height="${H-pt-pb}" fill="transparent"/>`;
+    if(bw>=30&&v>=.005)s+=`<text x="${x+bw/2}" y="${y(v)-4}" text-anchor="middle">${pct(v)}</text>`;
+    if(i%step===0)s+=`<text x="${x+bw/2}" y="${H-8}" text-anchor="middle">${i}</text>`;
+  });
+  svg.innerHTML=s;
+  $('readout').textContent=`Red bar is the median (${med} ${S.view==='kills'?'models':'damage'}). Hover or tap a bar for its odds.`;
+}
+$('chart').addEventListener('pointermove',e=>{
+  const i=e.target.dataset?.i;if(i==null||!R)return;
+  const h=S.view==='kills'?R.kills:R.dmg,N=R.N;let at=0;for(let j=+i;j<h.length;j++)at+=h[j];
+  $('readout').textContent=`${i} ${S.view==='kills'?(+i===1?'model killed':'models killed'):'damage'}: exactly ${pct(h[i]/N)}, at least ${pct(at/N)}`;
+});
+
+let timer=0;
+function run(){clearTimeout(timer);R=simulate(S.def,S.weapons,S.iters);renderResults();save()}
+function later(){clearTimeout(timer);timer=setTimeout(run,250)}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function val(el){return el.type==='checkbox'?el.checked:el.type==='number'?(el.value===''?0:+el.value):el.value}
+
+$('def').addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;S.def[k]=val(e.target);later()});
+$('weapons').addEventListener('input',e=>{
+  const k=e.target.dataset.k,c=e.target.closest('[data-i]');if(!k||!c)return;
+  S.weapons[+c.dataset.i][k]=val(e.target);later();
+});
+$('weapons').addEventListener('change',e=>{
+  if(e.target.type!=='checkbox'&&e.target.tagName!=='SELECT')return;
+  const c=e.target.closest('[data-i]'),s=c.querySelector('summary'),n=abilCount(S.weapons[+c.dataset.i]);
+  s.textContent='Abilities and modifiers'+(n?` · ${n} active`:'');
+});
+$('weapons').addEventListener('click',e=>{
+  const a=e.target.dataset.act,c=e.target.closest('[data-i]');if(!a||!c)return;const i=+c.dataset.i;
+  if(a==='del')S.weapons.splice(i,1);else S.weapons.splice(i+1,0,{...S.weapons[i],name:S.weapons[i].name+' (copy)'});
+  renderWeapons();run();
+});
+$('add').addEventListener('click',()=>{S.weapons.push({...WDEF,name:'Weapon '+(S.weapons.length+1)});renderWeapons();run();
+  $('weapons').lastElementChild.querySelector('input').focus()});
+$('preset').innerHTML+=PRESETS.map((p,i)=>`<option value="${i}">${p.name} · ${p.models}× T${p.t} ${p.sv}+${p.inv?' '+p.inv+'++':''} W${p.w}</option>`).join('');
+$('preset').addEventListener('change',e=>{if(e.target.value==='')return;S.def={...S.def,...PRESETS[+e.target.value]};e.target.value='';renderDef();run()});
+$('iters').addEventListener('change',e=>{S.iters=+e.target.value;run()});
+$('run').addEventListener('click',run);
+$('tabs').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.v)S.view=b.dataset.v;if(b.dataset.m)S.mode=b.dataset.m;
+  $('tabs').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v?x.dataset.v===S.view:x.dataset.m===S.mode));
+  draw();save();
+});
+const ro=new ResizeObserver(draw);ro.observe($('chart'));
+
+function start(data){
+  let saved=data&&data.def?data:null;
+  if(!saved)try{saved=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+  if(saved&&saved.def&&Array.isArray(saved.weapons)){
+    S={...S,...saved,def:{...DDEF,...saved.def},weapons:saved.weapons.map(w=>({...WDEF,...w}))};
+  }
+  $('iters').value=String(S.iters);
+  $('tabs').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v?x.dataset.v===S.view:x.dataset.m===S.mode));
+  renderDef();renderWeapons();run();
+}
+window.claude?.hot?.snapshot?.(()=>S);
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>

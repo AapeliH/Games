@@ -18,6 +18,12 @@ A Fantasy Premier League dashboard for viewing league standings and results in t
 
 A Warhammer 40,000 army creator tool for building Chaos Space Marines lists.
 
+### 40k Damage Simulator
+
+**Location:** [40ksim/](40ksim/)
+
+A Monte Carlo damage calculator: enter a defending unit and attacking weapon profiles, simulate thousands of attack sequences, and see the distribution of models killed and damage dealt.
+
 ### Yatzy Scorecard
 
 **Location:** [yatzy/](yatzy/)
@@ -56,6 +62,9 @@ Games/
 ├── 40k3rd/
 │   ├── index.html
 │   └── csm_data.json
+│
+├── 40ksim/
+│   └── index.html
 │
 ├── yatzy/
 │   ├── index.html
