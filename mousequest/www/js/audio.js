@@ -63,6 +63,11 @@ export const sfx = {
     tone({ freq: 1400, to: 2400, dur: 0.08, type: 'sine', vol: 0.06 });
     tone({ freq: 1800, to: 3000, dur: 0.08, type: 'sine', vol: 0.04, delay: 0.06 });
   },
+  fireball: () => {
+    noise(0.18, 0.1);
+    tone({ freq: 220, to: 80, dur: 0.2, type: 'sawtooth', vol: 0.05 });
+  },
+  learn: () => seq([392, 494, 587, 784, 988, 1175, 1568], 0.07, { type: 'triangle', vol: 0.07 }),
   roar: () => tone({ freq: 110, to: 55, dur: 0.5, type: 'sawtooth', vol: 0.1 }),
   bossDown: () => seq([196, 247, 294, 392, 494, 587, 784], 0.09, { vol: 0.06 }),
   mapStep: () => tone({ freq: 660, dur: 0.05, vol: 0.04 }),

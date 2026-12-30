@@ -17,7 +17,8 @@ Android app with [Capacitor](https://capacitorjs.com/).
 | Jump (hold = higher) | `H` | JUMP | A |
 | Attack: ear spin (unarmed) / weapon stab | `N` | HIT | X / B |
 | Downthrust (with a weapon) | `Down` while in the air | D-pad down | Down |
-| Squeak wave spell (costs mana) | `J` | MAGIC | Y |
+| Cast spell (costs mana) | `J` | MAGIC | Y |
+| Switch spell | `K` | tap the spell box | LT / RT |
 | Backpack (pauses) | `I` or `B` | BAG | Back / Select |
 | Use belt slot 1–4 | `1` `2` `3` `4` | tap the slot | LB / RB (slots 1–2) |
 | Pause | `Enter` / `P` / `Esc` | II | Start |
@@ -65,6 +66,16 @@ and spikes hit for 10 of your 30 health; hearts heal 10 instantly. Mana regenera
 slowly and pays for the squeak wave spell (`J`, 5 mana), a sound ring that flies
 forward and hurts the first enemy it meets.
 
+### Spells
+
+`J` casts the spell shown in the box left of the mana orb; `K` switches between
+the spells you know.
+
+| Spell | Mana | Damage | How you get it |
+| --- | --- | --- | --- |
+| Squeak wave | 5 | 15 | known from the start; flies until it hits something |
+| Fireball | 8 | 20 | quest from Zandor the wizard; flies 4 blocks, then burns out |
+
 Potions go into your **backpack**: an 8×3 grid plus a 4-slot **belt** shown at the
 bottom of the screen, Diablo II style. Potions fill the belt first, and similar items
 stack up to 5 per slot. Press `1`–`4` (or tap a belt slot) to drink from the belt;
@@ -84,10 +95,15 @@ hidden in the hilltop woods. Stand on an entrance and press `H` (or `Enter`) to
 play it. Every level can be entered at any time, and cleared ones get a floating
 cheese and can be replayed. Press `H` facing a sign or landmark to read it.
 
+Next to the Hilltop Woods sign stands **Zandor the wizard**. A `!` over his head
+means he has something to say; face him and press `H` to talk. He asks you to clear
+the Hilltop Woods (level 3). Clear it, come back to him, and he teaches you the
+**fireball**.
+
 Losing a life, or choosing **Pause → N: back to map**, returns you to the overworld
 where you entered. The world lives in `js/worldmap.js`: a terrain grid
 (legend at the top of the file), which level each entrance opens, and the text of
-signs and landmarks.
+signs and landmarks, and the characters (`npcs`) you can talk to.
 
 ## Run locally
 
@@ -114,6 +130,8 @@ mousequest/
 │       ├── boss.js        Old Snapper, the turtle boss: art, attack pattern
 │       ├── loot.js        what enemies drop, with weights  ← tune drops here
 │       ├── items.js       weapons (damage, reach) and backpack items  ← tune damage here
+│       ├── spells.js      spells: mana cost, damage, HUD icon, projectile
+│       ├── quests.js      quests given by overworld characters, and their rewards
 │       ├── inventory.js   backpack + belt slots, stacking, moving items
 │       ├── ui.js          health / mana orbs, belt, backpack panel
 │       ├── worldmap.js    open-world overworld: terrain, entrances, signs  ← edit the world here
@@ -160,6 +178,11 @@ mousequest/
 - **New weapon:** add it to `WEAPONS` in `items.js` (damage, `spin` or `stab`, reach,
   colours) and an item with a `weapon:` field in `ITEMS`. Place it in a level with
   an `ItemPickup` in `Game.spawn()`, or give it as a boss drop.
+- **New spell:** add it to `SPELLS` in `spells.js` (cost, damage, icon and a projectile
+  class in `entities.js`, like `Fireball`), then teach it with `game.learnSpell(id)`.
+- **New quest:** add it to `QUESTS` in `quests.js` (the level to clear, the spell it
+  rewards and the dialog), put a letter for the character in the overworld terrain
+  and list it in `npcs` in `worldmap.js` with `quest: '<id>'`.
 - **New sprite:** add a text grid in `gfx.js` (colors come from `PAL`) and return it
   from `buildSprites()`.
 - **Game feel:** tune jump height, speed, gravity etc. in `config.js`.
