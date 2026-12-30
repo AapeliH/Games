@@ -1,6 +1,6 @@
 // Network-first service worker: always tries to fetch the latest version,
 // falls back to the cache when offline. Bump CACHE when adding files.
-const CACHE = 'mousequest-v2';
+const CACHE = 'mousequest-v3';
 
 const ASSETS = [
     './',
@@ -22,6 +22,7 @@ const ASSETS = [
     './js/player.js',
     './js/entities.js',
     './js/loot.js',
+    './js/worldmap.js',
     './js/game.js'
 ];
 

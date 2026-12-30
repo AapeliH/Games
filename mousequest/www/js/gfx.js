@@ -111,6 +111,26 @@ const M_FRONT = [
   '...kkkk..kkkk...',
 ];
 
+// Seen from behind, used when walking north on the overworld
+const M_BACK = [
+  '.kkkk......kkkk.',
+  'kggggk....kggggk',
+  'kgGGgk....kgGGgk',
+  'kgGGgkkkkkkgGGgk',
+  'kggggggggggggggk',
+  '.kkggggggggggkk.',
+  '...kggggggggk...',
+  '...kggggggggk...',
+  '...kggggggggk...',
+  '....kggggggk....',
+  '.....krrrrk.....',
+  '....krrrrrrk....',
+  '...kgkrrrrkgk...',
+  '...kkkRRRRkkk...',
+  '....kgkkkkgk....',
+  '...kkkk.kkkkk...',
+];
+
 // ------------------------------------------------------------------ equipment
 const NEEDLE = [
   '...........w',
@@ -195,6 +215,7 @@ export function buildSprites() {
   return {
     mouse,
     mouseFront: makeSprite(M_FRONT),
+    mouseBack: makeSprite(M_BACK),
     needle: makeSprite(NEEDLE),
     beetle1: pair(BEETLE_1),
     beetle2: pair(BEETLE_2),

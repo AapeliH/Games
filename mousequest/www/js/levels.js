@@ -83,6 +83,21 @@ O.platforms = [
   '######  ############',
 ];
 
+O.towers = [
+  '                    ',
+  '                    ',
+  '                    ',
+  '                    ',
+  '        b           ',
+  '             c      ',
+  '            SSS     ',
+  '     c      SSS  b  ',
+  '    SSS    SSSS     ',
+  '  e SSS  eSSSSS  e  ',
+  '####################',
+  '####################',
+];
+
 O.exit = [
   '                    ',
   '                    ',
@@ -155,5 +170,10 @@ export const LEVELS = [
     name: 'LEVEL 2 - CAVE',
     theme: 'cave',
     chunks: [C.start, C.climb, C.vault],
+  },
+  {
+    name: 'LEVEL 3 - HILLTOPS',
+    theme: 'overworld',
+    chunks: [O.start, O.spikes, O.towers, O.gaps, O.platforms, O.towers, O.exit],
   },
 ];

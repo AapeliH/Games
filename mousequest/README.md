@@ -28,6 +28,20 @@ jumping into them from below.
 Slain enemies randomly drop cheese or hearts (tables in `js/loot.js`). Drops vanish
 after about 8 seconds. 100 cheese = extra life.
 
+## Overworld
+
+After the title screen you start outside your mouse hole in an open world, seen
+from above. Walk freely with the arrow keys (diagonals work), explore, and find
+the level entrances: a door in a grassy mound, a cave in the mountains, and stairs
+hidden in the hilltop woods. Stand on an entrance and press `H` (or `Enter`) to
+play it. Every level can be entered at any time, and cleared ones get a floating
+cheese and can be replayed. Press `H` facing a sign or landmark to read it.
+
+Losing a life, or choosing **Pause → N: back to map**, returns you to the overworld
+where you entered. The world lives in `js/worldmap.js`: a terrain grid
+(legend at the top of the file), which level each entrance opens, and the text of
+signs and landmarks.
+
 ## Run locally
 
 ES modules need a web server (opening `index.html` as a file will not work):
@@ -51,6 +65,7 @@ mousequest/
 │       ├── player.js      the mouse: movement, jump, ear spin, stab, downthrust
 │       ├── entities.js    enemies (Beetle, Bat), pickups, equipment, exit door
 │       ├── loot.js        what enemies drop, with weights  ← tune drops here
+│       ├── worldmap.js    open-world overworld: terrain, entrances, signs  ← edit the world here
 │       ├── entity.js      base class: AABB vs tile-map collision
 │       ├── level.js       tile legend + map loading
 │       ├── levels.js      level data as 20x12 text chunks  ← edit levels here
@@ -67,7 +82,8 @@ mousequest/
 ### Extending
 
 - **New level:** add chunks in `levels.js` and a new entry in `LEVELS`. Each chunk is
-  20 characters × 12 rows; the legend is at the top of the file.
+  20 characters × 12 rows; the legend is at the top of the file. Then put an entrance
+  digit in the `WORLD` terrain in `worldmap.js` and map it in `entrances`.
 - **New enemy:** subclass `Enemy` in `entities.js`, pick a map character, and add
   it to `Game.spawn()` in `game.js`. Set `this.loot` to a table name from `loot.js`.
 - **New loot item:** add it to a table in `loot.js` and to the `make` list in

@@ -1,4 +1,6 @@
-// Game state machine: title -> play -> (pause | dying | clear) -> gameover / ending.
+// Game state machine:
+//   title -> overworld (free roaming, worldmap.js) <-> play -> (pause | dying | clear) -> back to map
+//   out of lives -> gameover -> title;  first time every level is cleared -> ending -> map
 
 import { TILE, VIEW_H, PLAYER } from './config.js';
 import { Level, HAZARD } from './level.js';
@@ -7,6 +9,7 @@ import { overlap } from './entity.js';
 import { Player } from './player.js';
 import { Beetle, Bat, Cheese, HeartItem, NeedlePickup, Door } from './entities.js';
 import { rollLoot } from './loot.js';
+import { WorldMap } from './worldmap.js';
 import { buildSprites, drawText, textWidth } from './gfx.js';
 import { buildTileset } from './tiles.js';
 import { buildBackground, drawBackground } from './background.js';
@@ -30,6 +33,8 @@ export class Game {
     this.cheese = 0;
     this.weapon = null; // equipment: null (ears only) or 'needle'
     this.muted = false;
+    this.cleared = new Set(); // indexes of cleared levels
+    this.map = new WorldMap(this);
     this.startTitle();
   }
 
@@ -45,8 +50,21 @@ export class Game {
     this.score = 0;
     this.cheese = 0;
     this.weapon = null;
-    this.loadLevel(0);
+    this.cleared = new Set();
+    this.map.reset();
+    this.state = 'map';
+  }
+
+  enterLevel(index) {
+    this.loadLevel(index);
     this.state = 'play';
+    sfx.enter();
+  }
+
+  returnToMap(message = null) {
+    this.state = 'map';
+    this.stateTimer = 0;
+    if (message) this.map.flash(message);
   }
 
   loadLevel(index) {
@@ -238,8 +256,13 @@ export class Game {
         this.updatePlay();
         break;
 
+      case 'map':
+        this.map.update(inp);
+        return;
+
       case 'pause':
         if (inp.pressed('pause') || inp.pressed('start')) this.state = 'play';
+        else if (inp.pressed('action')) this.returnToMap(); // quit the level
         return;
 
       case 'dying': {
@@ -255,8 +278,7 @@ export class Game {
             this.state = 'gameover';
             this.stateTimer = 0;
           } else {
-            this.loadLevel(this.levelIndex);
-            this.state = 'play';
+            this.returnToMap();
           }
         }
         break;
@@ -265,20 +287,25 @@ export class Game {
       case 'clear':
         this.stateTimer++;
         if (this.stateTimer > 160) {
-          if (this.levelIndex + 1 < LEVELS.length) {
-            this.loadLevel(this.levelIndex + 1);
-            this.state = 'play';
-          } else {
+          const firstClear = !this.cleared.has(this.levelIndex);
+          this.cleared.add(this.levelIndex);
+          if (firstClear && this.cleared.size === LEVELS.length) {
             this.state = 'ending';
             this.stateTimer = 0;
+          } else {
+            this.returnToMap(firstClear ? 'LEVEL CLEARED! EXPLORE FOR MORE' : null);
           }
         }
         break;
 
       case 'gameover':
-      case 'ending':
         this.stateTimer++;
         if (this.stateTimer > 60 && confirm) this.startTitle();
+        break;
+
+      case 'ending':
+        this.stateTimer++;
+        if (this.stateTimer > 60 && confirm) this.returnToMap();
         break;
     }
 
@@ -380,6 +407,11 @@ export class Game {
   render() {
     const ctx = this.ctx;
     ctx.imageSmoothingEnabled = false;
+    if (this.state === 'map') {
+      this.map.render(ctx);
+      this.drawHud(false);
+      return;
+    }
     drawBackground(ctx, this.bg, this.cam, this.viewW, this.viewH);
     this.drawTiles();
 
@@ -432,10 +464,10 @@ export class Game {
     drawText(this.ctx, text, Math.round((this.viewW - textWidth(text, scale)) / 2), y, color, scale);
   }
 
-  drawHud() {
+  drawHud(showHearts = true) {
     const ctx = this.ctx;
     const s = this.sprites;
-    for (let i = 0; i < PLAYER.maxHp; i++) ctx.drawImage(i < this.player.hp ? s.heart : s.heartEmpty, 6 + i * 9, 6);
+    if (showHearts) for (let i = 0; i < PLAYER.maxHp; i++) ctx.drawImage(i < this.player.hp ? s.heart : s.heartEmpty, 6 + i * 9, 6);
     ctx.drawImage(s.cheeseIcon, 40, 6);
     drawText(ctx, 'X' + String(this.cheese).padStart(2, '0'), 50, 7, '#fff8a0');
     ctx.drawImage(s.headIcon, 76, 5);
@@ -459,8 +491,9 @@ export class Game {
     }
     switch (this.state) {
       case 'pause':
-        band(70, 30);
-        this.centerText('PAUSED', 80, '#ffffff', 2);
+        band(66, 40);
+        this.centerText('PAUSED', 72, '#ffffff', 2);
+        this.centerText('N: BACK TO MAP', 94, '#a8d8ff');
         break;
       case 'clear':
         band(66, 34);

@@ -59,6 +59,8 @@ export const sfx = {
   },
   item: () => seq([523, 659, 784, 1047, 1319, 1568], 0.08, { vol: 0.05 }),
   hit: () => noise(0.08, 0.12),
+  mapStep: () => tone({ freq: 660, dur: 0.05, vol: 0.04 }),
+  enter: () => seq([392, 523, 659, 784], 0.06, { vol: 0.05 }),
   stomp: () => tone({ freq: 520, to: 140, dur: 0.12, vol: 0.07 }),
   cheese: () => seq([988, 1319], 0.06, { vol: 0.05 }),
   bump: () => tone({ freq: 160, to: 80, dur: 0.08, type: 'triangle', vol: 0.18 }),
