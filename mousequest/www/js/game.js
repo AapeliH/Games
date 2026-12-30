@@ -9,9 +9,10 @@ import { overlap } from './entity.js';
 import { Player } from './player.js';
 import { Beetle, Bat, Cheese, HeartItem, NeedlePickup, ItemPickup, SqueakWave, Door } from './entities.js';
 import { ITEMS, WEAPONS } from './items.js';
+import { SPELLS } from './spells.js';
 import { TurtleBoss, buildTurtleSprites } from './boss.js';
 import { Inventory } from './inventory.js';
-import { drawOrbs, drawBelt, drawBag, drawBossBar, beltSlotAt, bagCellAt } from './ui.js';
+import { drawOrbs, drawBelt, drawBag, drawBossBar, drawSpell, beltSlotAt, bagCellAt, spellBoxAt } from './ui.js';
 import { rollLoot } from './loot.js';
 import { WorldMap } from './worldmap.js';
 import { buildSprites, drawText, textWidth } from './gfx.js';
@@ -39,6 +40,9 @@ export class Game {
     this.weapon = null; // weapon in hand: null (ears) or a key of WEAPONS
     this.bonusHp = 0;   // permanent max health gained (pizza)
     this.defeatedBosses = new Set();
+    this.spells = ['squeak']; // known spells (keys of SPELLS)
+    this.spell = 'squeak';    // the one J casts; K switches
+    this.quests = {};         // quest id -> 'given' | 'done' (quests.js)
     this.muted = false;
     this.cleared = new Set(); // ids of cleared levels
     this.inventory = new Inventory();
@@ -62,6 +66,9 @@ export class Game {
     this.weapon = null;
     this.bonusHp = 0;
     this.defeatedBosses = new Set();
+    this.spells = ['squeak'];
+    this.spell = 'squeak';
+    this.quests = {};
     this.cleared = new Set();
     this.inventory = new Inventory();
     this.inventory.add('healthPotion', 2); // a little something to start with
@@ -249,17 +256,39 @@ export class Game {
     this.texts.push({ x: p.cx, y: p.y - 6, text, life: 50 });
   }
 
-  // Squeak wave (J): costs mana
+  // Cast the selected spell (J): costs mana
   castSpell() {
     const p = this.player;
-    if (p.mana < PLAYER.spellCost) {
+    const sp = SPELLS[this.spell];
+    if (p.mana < sp.cost) {
       this.say('NO MANA');
       sfx.bump();
       return;
     }
-    p.mana -= PLAYER.spellCost;
-    this.projectiles.push(new SqueakWave(p.facing > 0 ? p.x + p.w : p.x - 8, p.y + 1, p.facing));
-    sfx.magic();
+    p.mana -= sp.cost;
+    const Proj = sp.projectile;
+    const x = p.facing > 0 ? p.x + p.w : p.x - 8;
+    this.projectiles.push(new Proj(x, p.y + (Proj === SqueakWave ? 1 : 3), p.facing, sp));
+    if (this.spell === 'fireball') sfx.fireball();
+    else sfx.magic();
+  }
+
+  // Switch to the next known spell (K, or tap the spell box)
+  nextSpell() {
+    if (this.spells.length < 2) {
+      if (this.state === 'play') this.say('ONLY ONE SPELL');
+      return;
+    }
+    this.spell = this.spells[(this.spells.indexOf(this.spell) + 1) % this.spells.length];
+    sfx.mapStep();
+    if (this.state === 'play') this.say(SPELLS[this.spell].name);
+  }
+
+  // Learn a new spell (quest reward) and select it
+  learnSpell(id) {
+    if (!SPELLS[id]) return console.warn(`[game] unknown spell '${id}'`);
+    if (!this.spells.includes(id)) this.spells.push(id);
+    this.spell = id;
   }
 
   useBelt(i) {
@@ -327,6 +356,7 @@ export class Game {
     if (this.state === 'play') {
       const i = beltSlotAt(this.viewW, x, y);
       if (i >= 0) this.useBelt(i);
+      else if (spellBoxAt(this.viewW, x, y)) this.nextSpell();
     }
   }
 
@@ -450,6 +480,7 @@ export class Game {
     if (this.state === 'play') {
       for (let i = 0; i < 4; i++) if (inp.pressed('belt' + (i + 1))) this.useBelt(i);
     }
+    if (inp.pressed('spell') && (this.state === 'play' || this.state === 'map')) this.nextSpell();
 
     const confirm = inp.pressed('jump') || inp.pressed('start');
 
@@ -695,6 +726,7 @@ export class Game {
     if (inLevel) {
       drawOrbs(ctx, this.viewW, this.player);
       drawBelt(ctx, this.viewW, this.sprites, this.inventory);
+      drawSpell(ctx, this.viewW, SPELLS[this.spell], this.spells.length > 1, this.player.mana);
     }
     ctx.drawImage(s.cheeseIcon, 6, 6);
     drawText(ctx, 'X' + String(this.cheese).padStart(2, '0'), 16, 7, '#fff8a0');
@@ -756,7 +788,7 @@ export class Game {
     ctx.drawImage(m, Math.round(this.viewW / 2 - 24), 58, 48, 48);
     if ((this.frame >> 5) % 2 === 0) this.centerText('PRESS H TO START', 108, '#ffffff');
     this.centerText('ARROWS MOVE  H JUMP  N ATTACK', 122, '#a8d8ff');
-    this.centerText('J MAGIC  I BAG  1-4 BELT  M MUTE', 132, '#a8d8ff');
+    this.centerText('J MAGIC  K SPELL  I BAG  1-4 BELT', 132, '#a8d8ff');
     this.centerText('FIND A WEAPON ON YOUR WAY!', 142, '#a8d8ff');
   }
 }

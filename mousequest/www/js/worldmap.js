@@ -6,6 +6,7 @@ import { TILE, VIEW_H } from './config.js';
 import { LEVELS, LEVELS_BY_ID } from './levels/index.js';
 import { canvas, makeSprite, drawText, textWidth } from './gfx.js';
 import { sfx } from './audio.js';
+import { talkQuest, questAlert } from './quests.js';
 
 // ------------------------------------------------------------------ world data
 // Terrain legend
@@ -13,6 +14,7 @@ import { sfx } from './audio.js';
 //   '~' water   'T' tree        'm' mountain  'r' rock          (blocked)
 //   '1'-'9' level entrance (see entrances)   'a'-'z' sign (see signs)
 //   'H' home (start point is the tile below it)   'X' old tower (landmark)
+//   'W' wizard (a character, see npcs)
 export const WORLD = {
   name: 'GREEN VALE',
   terrain: [
@@ -38,7 +40,7 @@ export const WORLD = {
     '~............,.............,.TTTTTTTTTTTTT.~',
     '~............,.....f.......,.T.............~',
     '~.f...a......,.b...........,.T.T.TTTTTTTTT.~',
-    '~...H........,1.......r....,.T.T.......fTT.~',
+    '~...H........,1.......r....,WT.T.......fTT.~',
     '~...,,,,,,,,,,.........T...,dT.TTTTTTTTT.T.~',
     '~...f..............f.......,,,,..........T.~',
     '~.........r..................T,....3.....T~~',
@@ -59,11 +61,34 @@ export const WORLD = {
     d: ['THE HILLTOP STAIRS HIDE', 'SOMEWHERE IN THESE WOODS...'],
     e: ['THE OLD TOWER', 'ITS DOOR IS SEALED BY MAGIC.', 'COME BACK LATER...'],
   },
+  // characters you can talk to; `quest` is a key of QUESTS in quests.js
+  npcs: {
+    W: { name: 'ZANDOR THE WIZARD', look: 'wizard', quest: 'fireball' },
+  },
   landmarks: {
     H: { name: 'MOUSE HOLE', lines: ['YOUR COZY HOME.', 'IT SMELLS LIKE CHEESE.'] },
     X: { name: 'OLD TOWER', lines: ['THE DOOR WILL NOT BUDGE.', 'COMING SOON!'] },
   },
 };
+
+const WIZARD = [
+  '.......kk.......',
+  '......kppk..y...',
+  '.....kpppk..k...',
+  '....kpyppk..k...',
+  '...kppppppk.k...',
+  '..kkkkkkkkkkk...',
+  '....kssssk..k...',
+  '....kswswk..k...',
+  '....kwwwwk..k...',
+  '...kpwwwwpkkk...',
+  '..kppwwwwppsk...',
+  '..kpppwwpppkk...',
+  '..kppppppppk....',
+  '..kpppyppppk....',
+  '..kppppppppk....',
+  '..kkkkkkkkkk....',
+];
 
 const WALK_SPEED = 1.25;
 const WALKABLE = new Set(['.', ',', 'f', '=']);
@@ -74,6 +99,7 @@ const isEntrance = (c) => c >= '1' && c <= '9';
 // ------------------------------------------------------------------ art
 
 const MAP_PAL = {
+  p: '#6038c0', s: '#f0b890', w: '#f0f0f8', b: '#704018',
   k: '#101018', y: '#f8d838', o: '#d08818', G: '#6c6c80', g: '#a0a0b4', e: '#28283a', r: '#d83020',
 };
 
@@ -181,6 +207,8 @@ function drawTile(px, ctx, rows, tx, ty, variant, sprites) {
     ctx.drawImage(sprites.home, X, Y + 3);
   } else if (ch === 'X') {
     ctx.drawImage(sprites.tower, X, Y + 1);
+  } else if (WORLD.npcs[ch]) {
+    ctx.drawImage(sprites[WORLD.npcs[ch].look], X, Y);
   } else if (isEntrance(ch)) {
     const look = (WORLD.entrances[ch] || {}).look;
     if (look === 'cave') {
@@ -237,13 +265,15 @@ export class WorldMap {
     this.pixelW = this.w * TILE;
     this.pixelH = this.h * TILE;
     if (this.rows.some((r) => r.length !== this.w)) console.warn('[worldmap] terrain rows have different lengths');
-    const sprites = { home: makeSprite(HOME, MAP_PAL), tower: makeSprite(TOWER, MAP_PAL) };
+    const sprites = { home: makeSprite(HOME, MAP_PAL), tower: makeSprite(TOWER, MAP_PAL), wizard: makeSprite(WIZARD, MAP_PAL) };
     this.terrain = [renderTerrain(world, 0, sprites), renderTerrain(world, 1, sprites)];
     this.entranceTiles = [];
+    this.npcTiles = [];
     for (let ty = 0; ty < this.h; ty++) {
       for (let tx = 0; tx < this.w; tx++) {
         const c = this.rows[ty][tx];
         if (c === 'H') this.spawn = { tx, ty: ty + 1 };
+        if (world.npcs[c]) this.npcTiles.push({ tx, ty, ...world.npcs[c] });
         if (isEntrance(c)) this.entranceTiles.push({ tx, ty, ch: c, ...world.entrances[c] });
       }
     }
@@ -312,6 +342,8 @@ export class WorldMap {
         const level = this.def.entrances[c].level;
         return { kind: 'level', level, name: LEVELS_BY_ID[level].name, cleared: this.game.cleared.has(level) };
       }
+      const npc = this.def.npcs[c];
+      if (npc) return { kind: 'talk', name: npc.name, quest: npc.quest };
       if (isSign(c) && this.def.signs[c]) return { kind: 'read', name: 'SIGN', lines: this.def.signs[c] };
       if (this.def.landmarks[c]) return { kind: 'read', ...this.def.landmarks[c] };
     }
@@ -347,7 +379,13 @@ export class WorldMap {
     this.focus = this.findFocus();
     if (confirm && this.focus) {
       if (this.focus.kind === 'level') this.game.enterLevel(this.focus.level);
-      else {
+      else if (this.focus.kind === 'talk') {
+        const before = this.game.quests[this.focus.quest];
+        const lines = talkQuest(this.game, this.focus.quest);
+        this.dialog = { title: this.focus.name, lines };
+        if (before !== 'done' && this.game.quests[this.focus.quest] === 'done') sfx.learn();
+        else sfx.mapStep();
+      } else {
         this.dialog = { title: this.focus.name, lines: this.focus.lines };
         sfx.mapStep();
       }
@@ -374,6 +412,19 @@ export class WorldMap {
       if (g.cleared.has(e.level)) ctx.drawImage(g.sprites.cheeseIcon, e.tx * TILE + 4 - cam.x, e.ty * TILE - 8 - bob - cam.y);
     }
 
+    // characters with something new to say get a bobbing "!"
+    for (const n of this.npcTiles) {
+      const col = n.quest && questAlert(g, n.quest);
+      if (!col) continue;
+      const x = n.tx * TILE + 7 - cam.x;
+      const y = n.ty * TILE - 9 - bob - cam.y;
+      ctx.fillStyle = '#101018';
+      ctx.fillRect(x - 1, y - 1, 4, 9);
+      ctx.fillStyle = col;
+      ctx.fillRect(x, y, 2, 4);
+      ctx.fillRect(x, y + 5, 2, 2);
+    }
+
     // the mouse
     const s = g.sprites;
     let spr;
@@ -398,7 +449,7 @@ export class WorldMap {
 
     if (this.focus && !this.dialog) {
       const f = this.focus;
-      const action = f.kind === 'level' ? (f.cleared ? 'H: REPLAY' : 'H: ENTER') : 'H: READ';
+      const action = f.kind === 'level' ? (f.cleared ? 'H: REPLAY' : 'H: ENTER') : f.kind === 'talk' ? 'H: TALK' : 'H: READ';
       band(VIEW_H - 30, 12);
       drawText(ctx, f.name, 6, VIEW_H - 27);
       drawText(ctx, action, W - textWidth(action) - 6, VIEW_H - 27, '#f8d838');

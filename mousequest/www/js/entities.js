@@ -309,6 +309,67 @@ export class SqueakWave extends Entity {
   }
 }
 
+// Fireball (learned from the wizard): flies `range` pixels, then burns out.
+// Hits the first enemy it touches for `damage`.
+export class Fireball extends Entity {
+  constructor(x, y, dir, { damage = 20, range = 64, speed = 3.5 } = {}) {
+    super(x, y, 8, 8);
+    this.dir = dir;
+    this.vx = dir * speed;
+    this.damage = damage;
+    this.left = range;
+    this.t = 0;
+  }
+  burst(game) {
+    this.dead = true;
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      game.particles.push({
+        x: this.cx, y: this.cy, vx: Math.cos(a) * 1.2, vy: Math.sin(a) * 1.2 - 0.4,
+        life: 14, color: i % 2 ? '#ffd040' : '#f05020', size: 2, grav: 0.04,
+      });
+    }
+  }
+  update(game) {
+    this.t++;
+    this.x += this.vx;
+    this.left -= Math.abs(this.vx);
+    if (this.t % 2 === 0) {
+      game.particles.push({
+        x: this.cx - this.dir * 3, y: this.cy + (Math.random() * 4 - 2), vx: -this.dir * 0.3, vy: -0.3,
+        life: 10, color: Math.random() < 0.5 ? '#f07020' : '#c02010', size: 1, grav: -0.02,
+      });
+    }
+    if (this.left <= 0 || game.level.isSolid(Math.floor(this.cx / TILE), Math.floor(this.cy / TILE))) {
+      this.burst(game);
+      return;
+    }
+    for (const e of game.enemies) {
+      if (!e.dead && overlap(this, e)) {
+        e.hurt(game, this.damage, this.dir);
+        sfx.hit();
+        this.burst(game);
+        return;
+      }
+    }
+  }
+  draw(ctx, game) {
+    const sx = Math.round(this.x - game.cam.x);
+    const sy = Math.round(this.y - game.cam.y);
+    const flick = (this.t >> 2) % 2;
+    const back = this.dir > 0 ? 0 : 4; // flame tail trails behind
+    ctx.fillStyle = '#c02010';
+    ctx.fillRect(sx + 1, sy + 1, 6, 6);
+    ctx.fillRect(sx + back, sy + 2 + flick, 4, 3);
+    ctx.fillStyle = '#f07020';
+    ctx.fillRect(sx + 2, sy + 2, 4, 4);
+    ctx.fillStyle = '#ffd040';
+    ctx.fillRect(sx + (this.dir > 0 ? 4 : 2), sy + 3, 2, 2);
+    ctx.fillStyle = '#ffffe0';
+    ctx.fillRect(sx + (this.dir > 0 ? 5 : 2), sy + 3, 1, 1);
+  }
+}
+
 // Level exit. Locked (barred) while the level's boss is alive.
 export class Door extends Entity {
   constructor(tx, ty) {

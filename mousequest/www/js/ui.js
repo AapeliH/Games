@@ -38,6 +38,27 @@ export function drawOrbs(ctx, viewW, player) {
   drawOrb(ctx, viewW - r - 5, y, r, player.mana / player.maxMana, '#2848d0', '#6890ff', '#0a0a2a', Math.floor(player.mana));
 }
 
+// ------------------------------------------------------------ selected spell
+
+export function spellLayout(viewW) {
+  return { x: viewW - 56, y: VIEW_H - CELL - 2 };
+}
+
+// Box left of the mana orb: the spell J casts and its mana cost (grey when
+// there is not enough mana). A K hint shows once there is more than one spell.
+export function drawSpell(ctx, viewW, spell, canSwitch, mana) {
+  const { x, y } = spellLayout(viewW);
+  drawSlot(ctx, null, x, y, null, { highlight: canSwitch });
+  spell.icon(ctx, x + 3, y + 2);
+  drawText(ctx, String(spell.cost), x + CELL - 6 * String(spell.cost).length, y + CELL - 6, mana >= spell.cost ? '#90b0ff' : '#606078');
+  if (canSwitch) drawText(ctx, 'K', x + 1, y - 7, '#f8d838');
+}
+
+export function spellBoxAt(viewW, px, py) {
+  const { x, y } = spellLayout(viewW);
+  return px >= x && px < x + CELL && py >= y && py < y + CELL;
+}
+
 // ------------------------------------------------------------ boss health bar
 
 export function drawBossBar(ctx, viewW, boss) {
