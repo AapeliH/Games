@@ -1,17 +1,18 @@
-// Tile map: built from text "chunks" (see levels.js) and queried for collisions.
+// Tile map: built from text "chunks" (see levels/) and queried for collisions.
 
 import { TILE } from './config.js';
 
-// Tile legend (characters used in levels.js)
+// Tile legend (characters used in levels/*.js)
 //   ' '  empty          '#'  ground          'B'  brick (breakable)
 //   'S'  stone block    '='  one-way platform '^' spikes
 // Spawn markers (removed from the map when loaded)
 //   'P'  player start   'e'  beetle   'b'  bat   'c'  cheese   'h'  heart
 //   'w'  needle sword (equipment)    'D'  exit door
+//   'p'  health potion   'q'  mana potion   'T'  turtle boss (Old Snapper)
 export const SOLID = new Set(['#', 'B', 'S']);
 export const ONE_WAY = new Set(['=']);
 export const HAZARD = new Set(['^']);
-const SPAWNS = new Set(['P', 'e', 'b', 'c', 'h', 'w', 'D']);
+const SPAWNS = new Set(['P', 'e', 'b', 'c', 'h', 'w', 'D', 'p', 'q', 'T']);
 
 export function assembleChunks(chunks, levelName = '') {
   const height = Math.max(...chunks.map((c) => c.length));

@@ -1,12 +1,16 @@
-// Levels are built from 20x12 text chunks placed side by side.
-// Rearrange, copy or add chunks to build new stages. Legend:
+// Shared level pieces: 20x12 text chunks that level files may import on purpose.
+// Changing a piece here changes every level that uses it. To change one level
+// only, copy the piece into that level's own file instead.
+//
+// Tile legend:
 //   ' ' empty      '#' ground       'B' brick (stab / headbutt / downthrust to break)
 //   'S' stone block  '=' one-way platform  '^' spikes
 //   'P' player start 'e' beetle  'b' bat  'c' cheese  'h' heart  'w' needle sword  'D' exit door
+//   'p' health potion  'q' mana potion  'T' Old Snapper (turtle boss; locks the exit door)
 // Enemies drop random loot when slain (tables in loot.js).
 // Jump reach: about 3 tiles up and 3 tiles across.
 
-const O = {}; // overworld chunks
+export const O = {}; // overworld pieces
 
 O.start = [
   '                    ',
@@ -113,7 +117,7 @@ O.exit = [
   '####################',
 ];
 
-const C = {}; // cave chunks
+export const C = {}; // cave pieces
 
 C.start = [
   '####################',
@@ -158,22 +162,4 @@ C.vault = [
   '  e   B c B  b   D  ',
   '####################',
   '####################',
-];
-
-export const LEVELS = [
-  {
-    name: 'LEVEL 1 - MEADOW',
-    theme: 'overworld',
-    chunks: [O.start, O.gaps, O.bricks, O.spikes, O.platforms, O.gaps, O.exit],
-  },
-  {
-    name: 'LEVEL 2 - CAVE',
-    theme: 'cave',
-    chunks: [C.start, C.climb, C.vault],
-  },
-  {
-    name: 'LEVEL 3 - HILLTOPS',
-    theme: 'overworld',
-    chunks: [O.start, O.spikes, O.towers, O.gaps, O.platforms, O.towers, O.exit],
-  },
 ];

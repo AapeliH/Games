@@ -4,10 +4,14 @@
 
 import { TILE, VIEW_H, PLAYER } from './config.js';
 import { Level, HAZARD } from './level.js';
-import { LEVELS } from './levels.js';
+import { LEVELS, getLevel } from './levels/index.js';
 import { overlap } from './entity.js';
 import { Player } from './player.js';
-import { Beetle, Bat, Cheese, HeartItem, NeedlePickup, Door } from './entities.js';
+import { Beetle, Bat, Cheese, HeartItem, NeedlePickup, ItemPickup, SqueakWave, Door } from './entities.js';
+import { ITEMS, WEAPONS } from './items.js';
+import { TurtleBoss, buildTurtleSprites } from './boss.js';
+import { Inventory } from './inventory.js';
+import { drawOrbs, drawBelt, drawBag, drawBossBar, beltSlotAt, bagCellAt } from './ui.js';
 import { rollLoot } from './loot.js';
 import { WorldMap } from './worldmap.js';
 import { buildSprites, drawText, textWidth } from './gfx.js';
@@ -26,14 +30,20 @@ export class Game {
     this.viewH = VIEW_H;
     this.frame = 0;
     this.sprites = buildSprites();
+    this.sprites.turtle = buildTurtleSprites();
     this.tilesets = {};
     this.backgrounds = {};
     this.lives = PLAYER.startLives;
     this.score = 0;
     this.cheese = 0;
-    this.weapon = null; // equipment: null (ears only) or 'needle'
+    this.weapon = null; // weapon in hand: null (ears) or a key of WEAPONS
+    this.bonusHp = 0;   // permanent max health gained (pizza)
+    this.defeatedBosses = new Set();
     this.muted = false;
-    this.cleared = new Set(); // indexes of cleared levels
+    this.cleared = new Set(); // ids of cleared levels
+    this.inventory = new Inventory();
+    this.bagOpen = false;
+    this.bagMsg = null;
     this.map = new WorldMap(this);
     this.startTitle();
   }
@@ -42,7 +52,7 @@ export class Game {
 
   startTitle() {
     this.state = 'title';
-    this.loadLevel(0);
+    this.loadLevel(LEVELS[0].id);
   }
 
   newGame() {
@@ -50,13 +60,19 @@ export class Game {
     this.score = 0;
     this.cheese = 0;
     this.weapon = null;
+    this.bonusHp = 0;
+    this.defeatedBosses = new Set();
     this.cleared = new Set();
+    this.inventory = new Inventory();
+    this.inventory.add('healthPotion', 2); // a little something to start with
+    this.inventory.add('manaPotion', 1);
+    this.bagOpen = false;
     this.map.reset();
     this.state = 'map';
   }
 
-  enterLevel(index) {
-    this.loadLevel(index);
+  enterLevel(id) {
+    this.loadLevel(id);
     this.state = 'play';
     sfx.enter();
   }
@@ -67,24 +83,29 @@ export class Game {
     if (message) this.map.flash(message);
   }
 
-  loadLevel(index) {
-    this.levelIndex = index;
-    this.level = new Level(LEVELS[index]);
+  loadLevel(id) {
+    this.levelId = id;
+    this.level = new Level(getLevel(id));
     const theme = this.level.theme;
     this.tileset = this.tilesets[theme] ||= buildTileset(theme);
     this.bg = this.backgrounds[theme] ||= buildBackground(theme);
     this.enemies = [];
     this.items = [];
+    this.projectiles = [];
     this.particles = [];
     this.texts = [];
     this.bumps = new Map();
     this.door = null;
+    this.boss = null;
     let start = { x: 2, y: 9 };
     for (const s of this.level.spawns) {
       if (s.type === 'P') start = s;
       else this.spawn(s.type, s.x, s.y);
     }
     this.player = new Player(start.x * TILE + 3, start.y * TILE + TILE - 13);
+    this.player.maxHp += this.bonusHp;
+    this.player.hp = this.player.maxHp;
+    if (this.door && this.enemies.some((e) => e.boss)) this.door.locked = true; // beat the boss first
     this.cam = { x: 0, y: 0 };
     this.updateCamera(true);
     this.stateTimer = 0;
@@ -102,7 +123,10 @@ export class Game {
       case 'b': this.enemies.push(new Bat(tx, ty)); break;
       case 'c': this.items.push(new Cheese(tx, ty)); break;
       case 'h': this.items.push(new HeartItem(tx, ty)); break;
-      case 'w': if (this.weapon !== 'needle') this.items.push(new NeedlePickup(tx, ty)); break;
+      case 'w': if (!this.owns('needle')) this.items.push(new NeedlePickup(tx, ty)); break;
+      case 'p': this.items.push(new ItemPickup('healthPotion', tx, ty)); break;
+      case 'q': this.items.push(new ItemPickup('manaPotion', tx, ty)); break;
+      case 'T': this.enemies.push(new TurtleBoss(tx, ty)); break;
       case 'D': this.door = new Door(tx, ty); break;
     }
   }
@@ -125,12 +149,185 @@ export class Game {
     }
   }
 
-  // Called when an enemy dies: roll its loot table and toss the item out
+  // ---- weapons and equipment
+
+  weaponDamage() {
+    return (WEAPONS[this.weapon] || WEAPONS.ears).damage;
+  }
+
+  // Is the weapon/item in hand or in the bag?
+  owns(id) {
+    return this.weapon === id || [...this.inventory.bag, ...this.inventory.belt].some((s) => s && s.id === id);
+  }
+
+  // A weapon was found: take it in hand if it hits harder, otherwise put it in the bag.
+  // Returns false if it couldn't be taken (bag full).
+  giveWeapon(id, bannerLines = null) {
+    const w = WEAPONS[id];
+    const current = WEAPONS[this.weapon] || WEAPONS.ears;
+    if (w.damage > current.damage) {
+      const old = this.weapon;
+      if (old && !this.inventory.add(old)) {
+        this.say('BAG FULL');
+        return false;
+      }
+      this.weapon = id;
+    } else if (!this.inventory.add(id)) {
+      this.say('BAG FULL');
+      return false;
+    }
+    sfx.item();
+    this.showBanner(bannerLines || [`YOU GOT THE ${w.name}!`, `DMG ${w.damage}`], 240);
+    return true;
+  }
+
+  // Use a weapon from the bag: it goes in hand, the old one goes to the bag
+  equip(id) {
+    if (this.weapon === id) return 'ALREADY IN YOUR PAWS';
+    const old = this.weapon;
+    if (old && this.inventory.room(old) < 1) return 'NO ROOM FOR THE OLD WEAPON';
+    this.weapon = id;
+    if (old) this.inventory.add(old);
+    sfx.item();
+    return true;
+  }
+
+  raiseMaxHp(n) {
+    this.bonusHp += n;
+    if (this.player) {
+      this.player.maxHp += n;
+      this.player.hp += n;
+    }
+    this.say(`MAX HEALTH +${n}`);
+    sfx.oneUp();
+  }
+
+  damageText(n, x, y) {
+    this.texts.push({ x, y, text: String(n), life: 30, color: '#ff7070' });
+  }
+
+  // ---- bosses
+
+  bossIntro(boss) {
+    this.boss = boss;
+    this.showBanner([boss.name], 120);
+    sfx.roar();
+  }
+
+  bossDefeated(boss) {
+    this.defeatedBosses.add(boss.id);
+    for (let i = 0; i < 4; i++) this.poof(boss.cx + (i - 1.5) * 8, boss.cy - (i % 2) * 8);
+    if (this.door) this.door.locked = false;
+    this.showBanner([`${boss.name} IS DEFEATED!`, 'THE WAY OUT IS OPEN'], 240);
+    sfx.bossDown();
+  }
+
+  // Called when an enemy dies: guaranteed boss drops the first time, else roll its loot table
   dropLoot(enemy) {
+    if (enemy.drops && !this.defeatedBosses.has(enemy.id)) {
+      const ids = enemy.drops.filter((id) => !(ITEMS[id].weapon && this.owns(id)));
+      ids.forEach((id, i) => {
+        const drop = new ItemPickup(id).makeDrop(enemy.cx, enemy.cy);
+        drop.vx = (i - (ids.length - 1) / 2) * 1.6;
+        drop.life = Infinity; // boss loot never vanishes
+        this.items.push(drop);
+      });
+      return;
+    }
     let item = rollLoot(enemy.loot);
-    if (item === 'heart' && this.player.hp >= PLAYER.maxHp) item = 'cheese'; // no wasted hearts
-    const make = { cheese: () => new Cheese(), heart: () => new HeartItem() }[item];
-    if (make) this.items.push(make().makeDrop(enemy.cx, enemy.cy));
+    if (item === 'heart' && this.player.hp >= this.player.maxHp) item = 'cheese'; // no wasted hearts
+    let drop = null;
+    if (item === 'cheese') drop = new Cheese();
+    else if (item === 'heart') drop = new HeartItem();
+    else if (ITEMS[item]) drop = new ItemPickup(item);
+    if (drop) this.items.push(drop.makeDrop(enemy.cx, enemy.cy));
+  }
+
+  // Short floating message above the mouse
+  say(text) {
+    const p = this.player;
+    this.texts.push({ x: p.cx, y: p.y - 6, text, life: 50 });
+  }
+
+  // Squeak wave (J): costs mana
+  castSpell() {
+    const p = this.player;
+    if (p.mana < PLAYER.spellCost) {
+      this.say('NO MANA');
+      sfx.bump();
+      return;
+    }
+    p.mana -= PLAYER.spellCost;
+    this.projectiles.push(new SqueakWave(p.facing > 0 ? p.x + p.w : p.x - 8, p.y + 1, p.facing));
+    sfx.magic();
+  }
+
+  useBelt(i) {
+    if (!this.inventory.belt[i]) return;
+    const msg = this.inventory.use(this.inventory.belt, i, this);
+    if (msg) {
+      this.say(msg);
+      sfx.bump();
+    } else {
+      sfx.heart();
+    }
+  }
+
+  openBag() {
+    this.bagOpen = true;
+    this.bagMsg = null;
+    sfx.pause();
+  }
+
+  closeBag() {
+    if (!this.inventory.stash()) {
+      this.bagMsg = { text: 'PUT THE ITEM DOWN FIRST', t: 90 };
+      return;
+    }
+    this.bagOpen = false;
+  }
+
+  updateBag(inp) {
+    const inv = this.inventory;
+    if (this.bagMsg && --this.bagMsg.t <= 0) this.bagMsg = null;
+    if (inp.pressed('bag') || inp.pressed('pause')) return this.closeBag();
+    if (inp.pressed('left')) inv.moveCursor(-1, 0);
+    if (inp.pressed('right')) inv.moveCursor(1, 0);
+    if (inp.pressed('up')) inv.moveCursor(0, -1);
+    if (inp.pressed('down')) inv.moveCursor(0, 1);
+    let msg = null;
+    if (inp.pressed('action')) msg = inv.pickOrPlace();
+    if (inp.pressed('jump') && !inv.held) {
+      const { list, index } = inv.slotAt(inv.cursor.row, inv.cursor.col);
+      const had = list[index];
+      msg = inv.use(list, index, this);
+      if (had && !msg) sfx.heart();
+    }
+    if (msg) {
+      this.bagMsg = { text: msg, t: 90 };
+      sfx.bump();
+    }
+  }
+
+  // Touch / mouse tap on the canvas, in game pixels
+  handleTap(x, y) {
+    if (this.bagOpen) {
+      const cell = bagCellAt(this.viewW, x, y);
+      if (cell) {
+        const same = cell.row === this.inventory.cursor.row && cell.col === this.inventory.cursor.col;
+        this.inventory.cursor = cell;
+        if (same) {
+          // a second tap on the same cell picks up / puts down
+          const msg = this.inventory.pickOrPlace();
+          if (msg) this.bagMsg = { text: msg, t: 90 };
+        }
+      }
+      return;
+    }
+    if (this.state === 'play') {
+      const i = beltSlotAt(this.viewW, x, y);
+      if (i >= 0) this.useBelt(i);
+    }
   }
 
   poof(x, y) {
@@ -166,7 +363,7 @@ export class Game {
 
   hitEnemiesOnTop(tx, ty) {
     const box = { x: tx * TILE, y: ty * TILE - 4, w: TILE, h: 4 };
-    for (const e of this.enemies) if (overlap(box, e)) e.hurt(this, 99, 0);
+    for (const e of this.enemies) if (overlap(box, e)) e.hurt(this, e.stompDamage, 0);
   }
 
   // Needle stab / downthrust breaks bricks. Returns true if it hit one.
@@ -196,10 +393,11 @@ export class Game {
     return false;
   }
 
-  hurtPlayer(fromX) {
+  hurtPlayer(fromX, damage = PLAYER.contactDamage) {
     const p = this.player;
     if (p.invuln > 0 || this.state !== 'play') return;
-    p.hp--;
+    p.hp -= damage;
+    p.healLeft = 0;
     if (p.hp <= 0) return this.killPlayer();
     sfx.hurt();
     p.invuln = PLAYER.invulnFrames;
@@ -239,6 +437,20 @@ export class Game {
     this.frame++;
     const inp = this.input;
     if (inp.pressed('mute')) this.muted = toggleMute();
+
+    // backpack: pauses the game while open (in a level or on the overworld)
+    if (this.bagOpen) {
+      this.updateBag(inp);
+      return;
+    }
+    if (inp.pressed('bag') && (this.state === 'play' || this.state === 'map')) {
+      this.openBag();
+      return;
+    }
+    if (this.state === 'play') {
+      for (let i = 0; i < 4; i++) if (inp.pressed('belt' + (i + 1))) this.useBelt(i);
+    }
+
     const confirm = inp.pressed('jump') || inp.pressed('start');
 
     switch (this.state) {
@@ -287,9 +499,9 @@ export class Game {
       case 'clear':
         this.stateTimer++;
         if (this.stateTimer > 160) {
-          const firstClear = !this.cleared.has(this.levelIndex);
-          this.cleared.add(this.levelIndex);
-          if (firstClear && this.cleared.size === LEVELS.length) {
+          const firstClear = !this.cleared.has(this.levelId);
+          this.cleared.add(this.levelId);
+          if (firstClear && LEVELS.every((l) => this.cleared.has(l.id))) {
             this.state = 'ending';
             this.stateTimer = 0;
           } else {
@@ -329,7 +541,7 @@ export class Game {
     if (ab) {
       for (const e of this.enemies) {
         if (!e.dead && e.hurtTimer === 0 && overlap(ab, e)) {
-          e.hurt(this, 1, p.attackType === 'stab' ? p.facing : Math.sign(e.cx - p.cx) || 1);
+          e.hurt(this, this.weaponDamage(), p.attackType === 'stab' ? p.facing : Math.sign(e.cx - p.cx) || 1);
           sfx.hit();
         }
       }
@@ -342,7 +554,7 @@ export class Game {
       let bounced = false;
       for (const e of this.enemies) {
         if (!e.dead && overlap(db, e)) {
-          e.hurt(this, 1, 0);
+          e.hurt(this, this.weaponDamage(), 0);
           sfx.hit();
           bounced = true;
         }
@@ -356,20 +568,30 @@ export class Game {
       if (e.dead || !overlap(p, e)) continue;
       const fromAbove = p.vy > 0 && p.y + p.h - p.vy <= e.y + 6;
       if (fromAbove && e.stompable) {
-        e.hurt(this, 99, 0);
+        e.hurt(this, e.stompDamage, 0);
         p.vy = PLAYER.stompBounce;
         sfx.stomp();
       } else if (e.hurtTimer === 0) {
-        this.hurtPlayer(e.cx);
+        this.hurtPlayer(e.cx, e.damage);
       }
     }
+
+    // enemy weapon swings (e.g. the boss's stick)
+    for (const e of this.enemies) {
+      const box = !e.dead && e.attackBox();
+      if (box && overlap(p, box)) this.hurtPlayer(e.cx, e.damage);
+    }
+
+    for (const pr of this.projectiles) pr.update(this);
+    this.projectiles = this.projectiles.filter((pr) => !pr.dead);
 
     for (const it of this.items) {
       it.update(this);
       if (!it.dead && overlap(p, it)) it.collect(this);
     }
 
-    if (this.door && this.state === 'play' && overlap(p, this.door)) {
+    if (this.door && this.door.locked && overlap(p, this.door) && this.frame % 90 === 0) this.say('LOCKED');
+    if (this.door && !this.door.locked && this.state === 'play' && overlap(p, this.door)) {
       this.state = 'clear';
       this.stateTimer = 0;
       p.vx = 0;
@@ -410,6 +632,7 @@ export class Game {
     if (this.state === 'map') {
       this.map.render(ctx);
       this.drawHud(false);
+      if (this.bagOpen) drawBag(ctx, this.viewW, this.sprites, this.inventory, this.bagMsg && this.bagMsg.text, this.weapon);
       return;
     }
     drawBackground(ctx, this.bg, this.cam, this.viewW, this.viewH);
@@ -418,6 +641,7 @@ export class Game {
     if (this.door) this.door.draw(ctx, this);
     for (const it of this.items) it.draw(ctx, this);
     for (const e of this.enemies) e.draw(ctx, this);
+    for (const pr of this.projectiles) pr.draw(ctx, this);
     if (this.state !== 'title') this.player.draw(ctx, this, this.state === 'dying' ? 'jump' : null);
 
     for (const pt of this.particles) {
@@ -425,12 +649,13 @@ export class Game {
       ctx.fillRect(Math.round(pt.x - this.cam.x), Math.round(pt.y - this.cam.y), pt.size, pt.size);
     }
     for (const t of this.texts) {
-      drawText(ctx, t.text, Math.round(t.x - this.cam.x - textWidth(t.text) / 2), Math.round(t.y - this.cam.y), '#ffffff');
+      drawText(ctx, t.text, Math.round(t.x - this.cam.x - textWidth(t.text) / 2), Math.round(t.y - this.cam.y), t.color || '#ffffff');
     }
 
     if (this.state === 'title') return this.drawTitle();
     this.drawHud();
     this.drawOverlay();
+    if (this.bagOpen) drawBag(ctx, this.viewW, this.sprites, this.inventory, this.bagMsg && this.bagMsg.text, this.weapon);
   }
 
   drawTiles() {
@@ -464,15 +689,22 @@ export class Game {
     drawText(this.ctx, text, Math.round((this.viewW - textWidth(text, scale)) / 2), y, color, scale);
   }
 
-  drawHud(showHearts = true) {
+  drawHud(inLevel = true) {
     const ctx = this.ctx;
     const s = this.sprites;
-    if (showHearts) for (let i = 0; i < PLAYER.maxHp; i++) ctx.drawImage(i < this.player.hp ? s.heart : s.heartEmpty, 6 + i * 9, 6);
-    ctx.drawImage(s.cheeseIcon, 40, 6);
-    drawText(ctx, 'X' + String(this.cheese).padStart(2, '0'), 50, 7, '#fff8a0');
-    ctx.drawImage(s.headIcon, 76, 5);
-    drawText(ctx, 'X' + this.lives, 86, 7);
-    if (this.weapon === 'needle') ctx.drawImage(s.needle, 104, 3);
+    if (inLevel) {
+      drawOrbs(ctx, this.viewW, this.player);
+      drawBelt(ctx, this.viewW, this.sprites, this.inventory);
+    }
+    ctx.drawImage(s.cheeseIcon, 6, 6);
+    drawText(ctx, 'X' + String(this.cheese).padStart(2, '0'), 16, 7, '#fff8a0');
+    ctx.drawImage(s.headIcon, 42, 5);
+    drawText(ctx, 'X' + this.lives, 52, 7);
+    // weapon in hand and its damage
+    const w = WEAPONS[this.weapon] || WEAPONS.ears;
+    ctx.drawImage(this.weapon ? s[ITEMS[this.weapon].sprite] : s.headIcon, 70, this.weapon ? 3 : 5);
+    drawText(ctx, `DMG ${w.damage}`, 84, 7, '#ffb080');
+    if (inLevel && this.boss && !this.boss.dead) drawBossBar(ctx, this.viewW, this.boss);
     const score = String(this.score).padStart(6, '0');
     drawText(ctx, score, this.viewW - textWidth(score) - 6, 7);
     if (this.muted) drawText(ctx, 'MUTE', this.viewW - 30, 16, '#a0a0a0');
@@ -522,8 +754,9 @@ export class Game {
     this.centerText('MOUSE QUEST', 34, '#f8d838', 3);
     const m = this.sprites.mouse[(this.frame >> 4) % 2 ? 'walk1' : 'walk2'].r;
     ctx.drawImage(m, Math.round(this.viewW / 2 - 24), 58, 48, 48);
-    if ((this.frame >> 5) % 2 === 0) this.centerText('PRESS H TO START', 112, '#ffffff');
-    this.centerText('ARROWS MOVE  H JUMP  N ATTACK', 128, '#a8d8ff');
-    this.centerText('FIND A WEAPON ON YOUR WAY!   M: MUTE', 138, '#a8d8ff');
+    if ((this.frame >> 5) % 2 === 0) this.centerText('PRESS H TO START', 108, '#ffffff');
+    this.centerText('ARROWS MOVE  H JUMP  N ATTACK', 122, '#a8d8ff');
+    this.centerText('J MAGIC  I BAG  1-4 BELT  M MUTE', 132, '#a8d8ff');
+    this.centerText('FIND A WEAPON ON YOUR WAY!', 142, '#a8d8ff');
   }
 }

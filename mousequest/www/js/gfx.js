@@ -146,6 +146,50 @@ const NEEDLE = [
   'o...........',
 ];
 
+// Potion; 'x' / 'X' are swapped for the liquid colour
+const POTION = [
+  '..kkkk..',
+  '..knnk..',
+  '...kk...',
+  '..kwxk..',
+  '.kxxxxk.',
+  'kxwxxxXk',
+  'kxxxxxXk',
+  'kxxxxXXk',
+  '.kXXXXk.',
+  '..kkkk..',
+];
+
+const STICK = [
+  '..........kk',
+  '.........knk',
+  '........knk.',
+  '.......knk..',
+  '......knk...',
+  '.....knk....',
+  '....knk.....',
+  '...knk......',
+  '..knk.......',
+  '.knk........',
+  'knk.........',
+  'kk..........',
+];
+
+const PIZZA = [
+  'kkkkkkkkkkkk',
+  'knnnnnnnnnnk',
+  'kyyryyyyyryk',
+  '.kyyyyryyyk.',
+  '.kyryyyyyyk.',
+  '..kyyyyyrk..',
+  '..kyyryyyk..',
+  '...kyyyyk...',
+  '...kyyrk....',
+  '....kyyk....',
+  '....kyk.....',
+  '.....k......',
+];
+
 // ------------------------------------------------------------------ enemies
 const BEETLE_TOP = [
   '................',
@@ -217,6 +261,10 @@ export function buildSprites() {
     mouseFront: makeSprite(M_FRONT),
     mouseBack: makeSprite(M_BACK),
     needle: makeSprite(NEEDLE),
+    stick: makeSprite(STICK, { ...PAL, n: '#b07038' }),
+    pizza: makeSprite(PIZZA, { ...PAL, n: '#d89040' }),
+    potionRed: makeSprite(POTION, { ...PAL, n: '#a06030', x: '#f04040', X: '#901818' }),
+    potionBlue: makeSprite(POTION, { ...PAL, n: '#a06030', x: '#4890ff', X: '#1c3c98' }),
     beetle1: pair(BEETLE_1),
     beetle2: pair(BEETLE_2),
     batUp: pair(BAT_UP),

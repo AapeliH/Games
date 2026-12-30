@@ -8,6 +8,13 @@ const KEYMAP = {
   ArrowDown: 'down',
   KeyH: 'jump',
   KeyN: 'action',
+  KeyJ: 'magic',
+  KeyI: 'bag',
+  KeyB: 'bag',
+  Digit1: 'belt1',
+  Digit2: 'belt2',
+  Digit3: 'belt3',
+  Digit4: 'belt4',
   Enter: 'start',
   KeyP: 'pause',
   Escape: 'pause',
@@ -60,7 +67,8 @@ export class Input {
     if (on) this._notify();
   }
 
-  // Standard gamepad mapping: A = jump, X/B = action, d-pad / left stick = move, Start = pause.
+  // Standard gamepad mapping: A = jump, X/B = action, Y = magic, Back/Select = bag,
+  // LB/RB = belt 1/2, d-pad / left stick = move, Start = pause.
   pollGamepad() {
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     const gp = Array.from(pads || []).find((p) => p && p.connected);
@@ -76,6 +84,10 @@ export class Input {
       next.jump = b(0);
       next.action = b(2) || b(1);
       next.start = b(9);
+      next.magic = b(3);
+      next.bag = b(8);
+      next.belt1 = b(4);
+      next.belt2 = b(5);
     }
     for (const a of Object.keys(next)) {
       if (next[a] && !this.pad[a]) this.just[a] = true;

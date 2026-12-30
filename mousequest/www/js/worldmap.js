@@ -3,7 +3,7 @@
 // play that level. Every level can be entered at any time and replayed.
 
 import { TILE, VIEW_H } from './config.js';
-import { LEVELS } from './levels.js';
+import { LEVELS, LEVELS_BY_ID } from './levels/index.js';
 import { canvas, makeSprite, drawText, textWidth } from './gfx.js';
 import { sfx } from './audio.js';
 
@@ -45,11 +45,12 @@ export const WORLD = {
     '~.........................................~~',
     '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~',
   ],
-  // entrance character -> level index in levels.js, and how it looks
+  // entrance character -> level id (a file in js/levels/), and how it looks
+  // ('door', 'cave' or 'stairs')
   entrances: {
-    1: { level: 0, look: 'door' },
-    2: { level: 1, look: 'cave' },
-    3: { level: 2, look: 'stairs' },
+    1: { level: 'meadow', look: 'door' },
+    2: { level: 'cave', look: 'cave' },
+    3: { level: 'hilltops', look: 'stairs' },
   },
   signs: {
     a: ['WELCOME HOME, LITTLE MOUSE!', 'THE MEADOW GATE IS JUST EAST.', 'BEWARE OF BEETLES. SPIN YOUR EARS!'],
@@ -243,11 +244,23 @@ export class WorldMap {
       for (let tx = 0; tx < this.w; tx++) {
         const c = this.rows[ty][tx];
         if (c === 'H') this.spawn = { tx, ty: ty + 1 };
-        if (isEntrance(c)) this.entranceTiles.push({ tx, ty, ...world.entrances[c] });
+        if (isEntrance(c)) this.entranceTiles.push({ tx, ty, ch: c, ...world.entrances[c] });
       }
     }
+    this.checkLinks();
     this.t = 0;
     this.reset();
+  }
+
+  // Warn about entrances and levels that don't match up
+  checkLinks() {
+    for (const e of this.entranceTiles) {
+      if (!this.def.entrances[e.ch]) console.warn(`[worldmap] entrance '${e.ch}' at ${e.tx},${e.ty} is not listed in entrances`);
+      else if (!LEVELS_BY_ID[e.level]) console.warn(`[worldmap] entrance '${e.ch}' opens unknown level '${e.level}'`);
+    }
+    for (const def of LEVELS) {
+      if (!this.entranceTiles.some((e) => e.level === def.id)) console.warn(`[worldmap] level '${def.id}' has no entrance on the map`);
+    }
   }
 
   reset() {
@@ -295,9 +308,9 @@ export class WorldMap {
     ];
     for (const [tx, ty] of spots) {
       const c = this.tile(tx, ty);
-      if (isEntrance(c) && this.def.entrances[c]) {
+      if (isEntrance(c) && this.def.entrances[c] && LEVELS_BY_ID[this.def.entrances[c].level]) {
         const level = this.def.entrances[c].level;
-        return { kind: 'level', level, name: LEVELS[level].name, cleared: this.game.cleared.has(level) };
+        return { kind: 'level', level, name: LEVELS_BY_ID[level].name, cleared: this.game.cleared.has(level) };
       }
       if (isSign(c) && this.def.signs[c]) return { kind: 'read', name: 'SIGN', lines: this.def.signs[c] };
       if (this.def.landmarks[c]) return { kind: 'read', ...this.def.landmarks[c] };
@@ -380,7 +393,7 @@ export class WorldMap {
     };
     band(VIEW_H - 18, 18);
     drawText(ctx, this.def.name, 6, VIEW_H - 12, '#a8d8ff');
-    const done = `CLEARED ${this.game.cleared.size}/${LEVELS.length}`;
+    const done = `CLEARED ${LEVELS.filter((l) => this.game.cleared.has(l.id)).length}/${LEVELS.length}`;
     drawText(ctx, done, W - textWidth(done) - 6, VIEW_H - 12, '#80e0ff');
 
     if (this.focus && !this.dialog) {

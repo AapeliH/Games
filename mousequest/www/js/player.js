@@ -1,11 +1,12 @@
 // The hero: a mouse with big ears.
 //   Arrows: move     H: jump (hold for higher)     N: attack
-//   Unarmed, N spins the mouse around and swats with its ears (hits both sides).
-//   With the needle sword (game.weapon === 'needle'), N is a forward stab, and
-//   Down while in the air is a downthrust (bounce on enemies, smash bricks).
+//   What N does depends on the weapon in hand (WEAPONS in items.js):
+//   unarmed it's an ear spin that hits both sides; a stabbing weapon (needle,
+//   stick) thrusts forward, and Down in the air becomes a downthrust.
 
 import { Entity } from './entity.js';
 import { PHYS, PLAYER } from './config.js';
+import { WEAPONS } from './items.js';
 import { sfx } from './audio.js';
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -13,7 +14,12 @@ const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 export class Player extends Entity {
   constructor(x, y) {
     super(x, y, 10, 13);
-    this.hp = PLAYER.maxHp;
+    this.maxHp = PLAYER.maxHp;
+    this.hp = this.maxHp;
+    this.maxMana = PLAYER.maxMana;
+    this.mana = this.maxMana;
+    this.healLeft = 0;    // health still to be restored by a potion
+    this.manaLeft = 0;
     this.coyote = 0;
     this.jumpBuf = 0;
     this.attack = 0;      // frames left in current attack
@@ -57,13 +63,15 @@ export class Player extends Entity {
     if (!inp.held('jump') && this.vy < P.jumpCut) this.vy = P.jumpCut;
     this.vy = Math.min(this.vy + P.gravity, P.maxFall);
 
-    // --- attack: needle stab if armed, ear spin otherwise ---
+    // --- attack: depends on the weapon in hand ---
+    const weapon = WEAPONS[game.weapon] || WEAPONS.ears;
     if (this.cool > 0) this.cool--;
     if (this.attack > 0) {
       this.attack--;
       if (this.attack === 0) this.cool = PLAYER.attackCooldown;
     } else if (inp.pressed('action') && this.cool === 0) {
-      if (game.weapon === 'needle') {
+      this.weapon = weapon;
+      if (weapon.attack === 'stab') {
         this.attackType = 'stab';
         this.attackLen = PLAYER.attackFrames;
         sfx.stab();
@@ -75,10 +83,25 @@ export class Player extends Entity {
       this.attack = this.attackLen;
     }
 
+    if (inp.pressed('magic')) game.castSpell();
+
+    // health / mana: potions work over time, mana slowly regenerates
+    if (this.healLeft > 0) {
+      const k = Math.min(this.healLeft, PLAYER.potionRate);
+      this.hp = Math.min(this.maxHp, this.hp + k);
+      this.healLeft = this.hp >= this.maxHp ? 0 : this.healLeft - k;
+    }
+    if (this.manaLeft > 0) {
+      const k = Math.min(this.manaLeft, PLAYER.potionRate);
+      this.mana = Math.min(this.maxMana, this.mana + k);
+      this.manaLeft = this.mana >= this.maxMana ? 0 : this.manaLeft - k;
+    }
+    this.mana = Math.min(this.maxMana, this.mana + PLAYER.manaRegen / 60);
+
     this.move(game.level);
     if (this.headTile) game.bumpTile(this.headTile.tx, this.headTile.ty);
 
-    this.downthrust = game.weapon === 'needle' && !this.onGround && inp.held('down') && this.attack === 0;
+    this.downthrust = weapon.attack === 'stab' && !this.onGround && inp.held('down') && this.attack === 0;
     if (this.invuln > 0) this.invuln--;
     this.walkT = this.onGround ? this.walkT + Math.abs(this.vx) : 0;
   }
@@ -99,8 +122,8 @@ export class Player extends Entity {
     if (t < PLAYER.attackActive[0] || t > PLAYER.attackActive[1]) return null;
     const y = this.y + this.h - 16 + 11;
     return this.facing > 0
-      ? { x: this.x + this.w, y, w: 15, h: 3 }
-      : { x: this.x - 15, y, w: 15, h: 3 };
+      ? { x: this.x + this.w, y, w: this.weapon.reach, h: 3 }
+      : { x: this.x - this.weapon.reach, y, w: this.weapon.reach, h: 3 };
   }
 
   // Hitbox of the downthrust needle, or null
@@ -147,19 +170,21 @@ export class Player extends Entity {
 
     if (this.attack > 0 && !forceFrame) {
       const t = this.attackProgress();
-      const len = t < PLAYER.attackActive[0] ? 4 : t <= PLAYER.attackActive[1] ? 12 : 6;
+      const full = this.weapon.reach - 3;
+      const len = t < PLAYER.attackActive[0] ? 4 : t <= PLAYER.attackActive[1] ? full : Math.round(full / 2);
       const nx = this.facing > 0 ? sx + 16 : sx - len;
-      ctx.fillStyle = '#e8f0ff';
+      ctx.fillStyle = this.weapon.color;
       ctx.fillRect(nx, sy + 12, len, 1);
-      ctx.fillStyle = '#58687c';
+      ctx.fillStyle = this.weapon.shade;
       ctx.fillRect(nx, sy + 13, len, 1);
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(this.facing > 0 ? nx + len - 1 : nx, sy + 12, 1, 1);
     }
     if (this.downthrust && !forceFrame) {
-      ctx.fillStyle = '#e8f0ff';
+      const w = WEAPONS[game.weapon];
+      ctx.fillStyle = w.color;
       ctx.fillRect(sx + 7, sy + 15, 1, 9);
-      ctx.fillStyle = '#58687c';
+      ctx.fillStyle = w.shade;
       ctx.fillRect(sx + 8, sy + 15, 1, 8);
     }
   }

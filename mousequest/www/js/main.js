@@ -28,6 +28,13 @@ function resize() {
 window.addEventListener('resize', resize);
 resize();
 
+// Taps / clicks on the canvas (belt slots, backpack cells), in game pixels
+canvas.addEventListener('pointerdown', (e) => {
+  const r = canvas.getBoundingClientRect();
+  game.handleTap(((e.clientX - r.left) * canvas.width) / r.width, ((e.clientY - r.top) * canvas.height) / r.height);
+  unlockAudio();
+});
+
 let last = performance.now();
 let acc = 0;
 function loop(now) {

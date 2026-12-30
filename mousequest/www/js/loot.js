@@ -1,18 +1,22 @@
 // What slain enemies drop. Each entry is [item, weight]; null = nothing.
 // Chances are weight / total weight of the table. Give an enemy a table
-// with `this.loot = 'name'` (see entities.js). Item names are created in
-// Game.dropLoot() (game.js).
+// with `this.loot = 'name'` (see entities.js). 'cheese' and 'heart' are
+// picked up instantly; any other name is a backpack item from items.js.
 
 export const LOOT_TABLES = {
   beetle: [
-    ['cheese', 40],
-    ['heart', 15],
-    [null, 45],
+    ['cheese', 35],
+    ['heart', 10],
+    ['healthPotion', 12],
+    ['manaPotion', 8],
+    [null, 35],
   ],
   bat: [
-    ['cheese', 45],
-    ['heart', 20],
-    [null, 35],
+    ['cheese', 35],
+    ['heart', 10],
+    ['healthPotion', 12],
+    ['manaPotion', 15],
+    [null, 28],
   ],
 };
 

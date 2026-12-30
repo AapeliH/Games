@@ -31,7 +31,7 @@ body {
 }
 #touch.on { display: block; }
 
-#dpad, .btn, #pausebtn { pointer-events: auto; }
+#dpad, .btn, #pausebtn, #bagbtn { pointer-events: auto; }
 
 #dpad {
   position: absolute;
@@ -64,7 +64,7 @@ body {
   right: calc(16px + env(safe-area-inset-right));
   bottom: 16px;
   width: 170px;
-  height: 140px;
+  height: 200px;
 }
 .btn {
   position: absolute;
@@ -78,7 +78,21 @@ body {
 }
 .btn.stab { left: 0; bottom: 10px; background: rgba(60, 110, 230, 0.55); }
 .btn.jump { right: 0; bottom: 50px; background: rgba(220, 60, 50, 0.55); }
+.btn.magic { left: 20px; bottom: 100px; width: 58px; height: 58px; font-size: 11px; background: rgba(150, 70, 220, 0.55); }
 .btn.pressed { opacity: 1; transform: scale(0.94); }
+
+#bagbtn {
+  position: absolute;
+  top: 8px;
+  right: calc(12px + env(safe-area-inset-right));
+  width: 52px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  background: rgba(120, 80, 30, 0.6);
+  color: #fff;
+  font: bold 12px monospace;
+}
 
 #pausebtn {
   position: absolute;

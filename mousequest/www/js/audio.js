@@ -59,6 +59,12 @@ export const sfx = {
   },
   item: () => seq([523, 659, 784, 1047, 1319, 1568], 0.08, { vol: 0.05 }),
   hit: () => noise(0.08, 0.12),
+  magic: () => {
+    tone({ freq: 1400, to: 2400, dur: 0.08, type: 'sine', vol: 0.06 });
+    tone({ freq: 1800, to: 3000, dur: 0.08, type: 'sine', vol: 0.04, delay: 0.06 });
+  },
+  roar: () => tone({ freq: 110, to: 55, dur: 0.5, type: 'sawtooth', vol: 0.1 }),
+  bossDown: () => seq([196, 247, 294, 392, 494, 587, 784], 0.09, { vol: 0.06 }),
   mapStep: () => tone({ freq: 660, dur: 0.05, vol: 0.04 }),
   enter: () => seq([392, 523, 659, 784], 0.06, { vol: 0.05 }),
   stomp: () => tone({ freq: 520, to: 140, dur: 0.12, vol: 0.07 }),

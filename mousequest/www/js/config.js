@@ -20,7 +20,18 @@ export const PHYS = {
 };
 
 export const PLAYER = {
-  maxHp: 3,
+  maxHp: 30,              // health pool (red orb)
+  maxMana: 20,            // mana pool (blue orb)
+  manaRegen: 1.5,         // mana regained per second
+  contactDamage: 10,      // default damage from enemies and spikes
+  heartHeal: 10,          // heart pickup heals instantly
+  potionHeal: 20,         // potions restore over about a second
+  potionMana: 15,
+  potionRate: 0.4,        // points restored per frame while a potion works
+  spellCost: 5,           // squeak wave (J)
+  spellDamage: 15,
+  pizzaMaxHp: 20,         // eating a pizza raises max health permanently
+  spellSpeed: 3,
   startLives: 3,
   invulnFrames: 90,
   attackFrames: 16,       // total length of a needle stab

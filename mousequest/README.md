@@ -15,8 +15,11 @@ Android app with [Capacitor](https://capacitorjs.com/).
 | --- | --- | --- | --- |
 | Move | Arrow keys | D-pad | D-pad / left stick |
 | Jump (hold = higher) | `H` | JUMP | A |
-| Attack: ear spin (unarmed) / needle stab | `N` | HIT | X / B |
-| Downthrust (needle only) | `Down` while in the air | D-pad down | Down |
+| Attack: ear spin (unarmed) / weapon stab | `N` | HIT | X / B |
+| Downthrust (with a weapon) | `Down` while in the air | D-pad down | Down |
+| Squeak wave spell (costs mana) | `J` | MAGIC | Y |
+| Backpack (pauses) | `I` or `B` | BAG | Back / Select |
+| Use belt slot 1–4 | `1` `2` `3` `4` | tap the slot | LB / RB (slots 1–2) |
 | Pause | `Enter` / `P` / `Esc` | II | Start |
 | Mute | `M` | – | – |
 
@@ -25,8 +28,52 @@ sword lies further into level 1: once you have it, `N` becomes a longer forward 
 that breaks bricks, and the downthrust unlocks. Bricks can also be broken by
 jumping into them from below.
 
-Slain enemies randomly drop cheese or hearts (tables in `js/loot.js`). Drops vanish
-after about 8 seconds. 100 cheese = extra life.
+### Weapons and damage
+
+Every attack deals damage, and every enemy has health. Beetles and bats have 10, so
+one hit of anything kills them. Damage numbers pop up over whatever you hit.
+
+| Weapon | Damage | Attack | Where |
+| --- | --- | --- | --- |
+| Ears (unarmed) | 10 | spin, both sides | always |
+| Needle sword | 15 | forward stab | level 1 |
+| Turtle's stick | 20 | longer forward stab | Old Snapper, level 2 |
+
+The weapon in your paws and its damage show at the top of the screen. When you find
+a stronger weapon you take it in hand; a weaker one goes into the backpack. Pick a
+weapon in the backpack and press `H` to switch (the old one goes into the bag).
+
+### Old Snapper (boss)
+
+At the end of the Cave of Echoes waits **Old Snapper**, a big turtle with a stick
+(70 health). The exit door stays barred until he is beaten. He swings the stick
+after a short wind-up, and after taking enough hits (or every so often) pulls into
+his shell and slides around the arena, bouncing off the walls. In the shell he can't
+be hurt. At half health he gets faster. Stomping him does 10 damage.
+
+The first time you beat him he drops his **stick** and a **pizza**. Eat the pizza
+from the backpack (`H`) to raise your maximum health by 20 for good. Replaying the
+cave lets you fight him again, but without the loot.
+
+Slain enemies randomly drop cheese, hearts, and health or mana potions (tables in
+`js/loot.js`). Drops vanish after about 8 seconds. 100 cheese = extra life.
+
+### Health, mana and the backpack
+
+The red orb (bottom left) is health, the blue orb (bottom right) is mana. Enemies
+and spikes hit for 10 of your 30 health; hearts heal 10 instantly. Mana regenerates
+slowly and pays for the squeak wave spell (`J`, 5 mana), a sound ring that flies
+forward and hurts the first enemy it meets.
+
+Potions go into your **backpack**: an 8×3 grid plus a 4-slot **belt** shown at the
+bottom of the screen, Diablo II style. Potions fill the belt first, and similar items
+stack up to 5 per slot. Press `1`–`4` (or tap a belt slot) to drink from the belt;
+potions restore health / mana over about a second.
+
+Press `I` to open the backpack (the game pauses). Arrows move the cursor over the bag
+and the belt row, `H` uses the item, `N` picks it up and puts it down (swapping or
+stacking), and `I` closes. On touch, tap a cell to select it and tap it again to pick
+up or put down. You start a new game with 2 health potions and 1 mana potion.
 
 ## Overworld
 
@@ -63,12 +110,19 @@ mousequest/
 │       ├── config.js      physics + player tuning values
 │       ├── game.js        state machine, collisions between things, HUD, rendering
 │       ├── player.js      the mouse: movement, jump, ear spin, stab, downthrust
-│       ├── entities.js    enemies (Beetle, Bat), pickups, equipment, exit door
+│       ├── entities.js    enemies (Beetle, Bat) with health + damage, pickups, exit door
+│       ├── boss.js        Old Snapper, the turtle boss: art, attack pattern
 │       ├── loot.js        what enemies drop, with weights  ← tune drops here
+│       ├── items.js       weapons (damage, reach) and backpack items  ← tune damage here
+│       ├── inventory.js   backpack + belt slots, stacking, moving items
+│       ├── ui.js          health / mana orbs, belt, backpack panel
 │       ├── worldmap.js    open-world overworld: terrain, entrances, signs  ← edit the world here
 │       ├── entity.js      base class: AABB vs tile-map collision
 │       ├── level.js       tile legend + map loading
-│       ├── levels.js      level data as 20x12 text chunks  ← edit levels here
+│       ├── levels/        one file per level  ← build levels here
+│       │   ├── index.js       registry: which level files exist
+│       │   ├── pieces.js      optional shared 20x12 chunks + tile legend
+│       │   └── meadow.js, cave.js, hilltops.js
 │       ├── gfx.js         pixel-art sprites as text + bitmap font  ← redraw here
 │       ├── tiles.js       tile art per theme (overworld, cave)
 │       ├── background.js  parallax sky / hills / cave
@@ -81,15 +135,31 @@ mousequest/
 
 ### Extending
 
-- **New level:** add chunks in `levels.js` and a new entry in `LEVELS`. Each chunk is
-  20 characters × 12 rows; the legend is at the top of the file. Then put an entrance
-  digit in the `WORLD` terrain in `worldmap.js` and map it in `entrances`.
+- **New level:** levels and the overworld are developed separately and linked by id.
+  1. Copy a file in `js/levels/` (e.g. `cave.js`) to `js/levels/<id>.js` and give it
+     a unique `id`, a `name`, a `theme` and its map. A map is a list of 20×12 text
+     chunks placed left to right: write your own in the file, import shared ones from
+     `pieces.js`, or both. It needs a `P` (start) and a `D` (exit door).
+  2. Import it in `js/levels/index.js` and add it to `LEVELS`.
+  3. On the overworld (`worldmap.js`), put a free entrance digit in the terrain and
+     add it to `entrances` with `level: '<id>'`.
+  4. Add the new file to the list in `sw.js` so it works offline.
+
+  The browser console warns about an entrance that opens an unknown level, or a
+  level with no entrance yet. Progress (cleared levels) is tracked by id, so adding
+  or reordering levels never mixes them up.
 - **New enemy:** subclass `Enemy` in `entities.js`, pick a map character, and add
-  it to `Game.spawn()` in `game.js`. Set `this.loot` to a table name from `loot.js`.
-- **New loot item:** add it to a table in `loot.js` and to the `make` list in
-  `Game.dropLoot()`.
-- **New equipment:** `game.weapon` holds what the mouse carries; see
-  `NeedlePickup` and the attack code in `player.js`.
+  it to `Game.spawn()` in `game.js`. Set `this.loot` to a table name from `loot.js`,
+  and `hp` / `damage` for its health and how hard it hits.
+- **New boss:** see `TurtleBoss` in `boss.js`. Set `boss = true`, an `id`, a `name`
+  and a `drops` list of guaranteed item ids. A level with a boss locks its exit door
+  until the boss falls, and the drops are given only the first time.
+- **New backpack item:** add it to `ITEMS` in `items.js` (name, sprite, stack size,
+  whether it fits the belt, and a `use()` function), draw its sprite in `gfx.js`, and
+  add its id to a loot table in `loot.js`.
+- **New weapon:** add it to `WEAPONS` in `items.js` (damage, `spin` or `stab`, reach,
+  colours) and an item with a `weapon:` field in `ITEMS`. Place it in a level with
+  an `ItemPickup` in `Game.spawn()`, or give it as a boss drop.
 - **New sprite:** add a text grid in `gfx.js` (colors come from `PAL`) and return it
   from `buildSprites()`.
 - **Game feel:** tune jump height, speed, gravity etc. in `config.js`.

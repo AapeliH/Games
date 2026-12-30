@@ -1,7 +1,8 @@
 // Enemies and pickups. To add a new enemy: extend Enemy, give it update() and
 // draw(), then register its map character in Game.spawn() (game.js).
 
-import { Entity } from './entity.js';
+import { Entity, overlap } from './entity.js';
+import { ITEMS } from './items.js';
 import { TILE, PHYS, PLAYER } from './config.js';
 import { sfx } from './audio.js';
 
@@ -12,25 +13,51 @@ const drawAt = (ctx, img, wx, wy, cam) => ctx.drawImage(img, Math.round(wx - cam
 export class Enemy extends Entity {
   constructor(x, y, w, h) {
     super(x, y, w, h);
-    this.hp = 1;
+    this.hp = 10;
+    this.maxHp = 10;
     this.score = 100;
     this.stompable = true;
+    this.stompDamage = 99;  // landing on it from above (99 = always kills)
     this.hurtTimer = 0;
+    this.hurtFrames = 14;   // can't be hurt again for this long after a hit
+    this.knockback = true;
     this.awake = false;
-    this.loot = null; // loot table name, see loot.js
+    this.loot = null;       // loot table name, see loot.js
+    this.drops = null;      // items always dropped the first time it is beaten (bosses)
+    this.damage = PLAYER.contactDamage;
   }
 
+  get invulnerable() {
+    return false;
+  }
+
+  // Returns true if the hit landed
   hurt(game, dmg, dir) {
-    if (this.hurtTimer > 0 || this.dead) return;
+    if (this.hurtTimer > 0 || this.dead) return false;
+    if (this.invulnerable) {
+      sfx.bump();
+      game.sparkle(this.cx, this.y + 4);
+      this.hurtTimer = 10;
+      return false;
+    }
+    const dealt = Math.min(dmg, this.hp);
     this.hp -= dmg;
-    this.hurtTimer = 14;
-    this.vx = dir * 1.5;
+    this.hurtTimer = this.hurtFrames;
+    if (this.knockback) this.vx = dir * 1.5;
+    game.damageText(dealt, this.cx, this.y - 2);
     if (this.hp <= 0) {
       this.dead = true;
       game.poof(this.cx, this.cy);
-      game.addScore(this.score, this.cx, this.y);
+      game.addScore(this.score, this.cx, this.y - 10);
       game.dropLoot(this);
+      if (this.boss) game.bossDefeated(this);
     }
+    return true;
+  }
+
+  // Optional extra hitbox that hurts the mouse (e.g. a weapon swing); null = none
+  attackBox() {
+    return null;
   }
 
   // Only simulate enemies near the screen
@@ -175,7 +202,7 @@ export class HeartItem extends Pickup {
   }
   collect(game) {
     this.dead = true;
-    game.player.hp = Math.min(PLAYER.maxHp, game.player.hp + 1);
+    game.player.hp = Math.min(game.player.maxHp, game.player.hp + PLAYER.heartHeal);
     sfx.heart();
     game.sparkle(this.cx, this.cy);
   }
@@ -197,24 +224,107 @@ export class NeedlePickup extends Pickup {
   }
   collect(game) {
     this.dead = true;
-    game.weapon = 'needle';
-    sfx.item();
     game.sparkle(this.cx, this.cy);
-    game.showBanner(['YOU FOUND THE NEEDLE SWORD!', 'N: STAB   DOWN IN AIR: DOWNTHRUST'], 240);
+    game.giveWeapon('needle', ['YOU FOUND THE NEEDLE SWORD!', 'DMG 15   DOWN IN AIR: DOWNTHRUST']);
   }
   draw(ctx, game) {
     drawAt(ctx, game.sprites.needle, this.x, this.y, game.cam);
   }
 }
 
-// Level exit
+// Any backpack item (see items.js) lying in the world. Goes into the bag on touch.
+export class ItemPickup extends Pickup {
+  constructor(itemId, tx = 0, ty = 0) {
+    super(tx * TILE + 4, ty * TILE + 6, 8, 10);
+    this.itemId = itemId;
+    this.fullCooldown = 0;
+  }
+  update(game) {
+    if (this.fullCooldown > 0) this.fullCooldown--;
+    if (this.dropped) this.updateDrop(game);
+  }
+  collect(game) {
+    const def = ITEMS[this.itemId];
+    if (def.weapon) {
+      if (game.giveWeapon(def.weapon)) {
+        this.dead = true;
+        game.sparkle(this.cx, this.cy);
+      }
+      return;
+    }
+    if (game.inventory.add(this.itemId)) {
+      this.dead = true;
+      sfx.cheese();
+      game.sparkle(this.cx, this.cy);
+    } else if (this.fullCooldown === 0) {
+      game.say('BAG FULL');
+      this.fullCooldown = 90;
+    }
+  }
+  draw(ctx, game) {
+    if (!this.hidden(game)) drawAt(ctx, game.sprites[ITEMS[this.itemId].sprite], this.x, this.y, game.cam);
+  }
+}
+
+// ---------------------------------------------------------------- spells
+
+// Squeak wave: a ring of sound that flies forward and hurts the first enemy it hits
+export class SqueakWave extends Entity {
+  constructor(x, y, dir) {
+    super(x, y, 8, 10);
+    this.dir = dir;
+    this.vx = dir * PLAYER.spellSpeed;
+    this.life = 50;
+  }
+  update(game) {
+    this.x += this.vx;
+    if (--this.life <= 0) this.dead = true;
+    if (game.level.isSolid(Math.floor(this.cx / TILE), Math.floor(this.cy / TILE))) {
+      this.dead = true;
+      game.sparkle(this.cx, this.cy);
+      return;
+    }
+    for (const e of game.enemies) {
+      if (!e.dead && overlap(this, e)) {
+        e.hurt(game, PLAYER.spellDamage, this.dir);
+        sfx.hit();
+        this.dead = true;
+        game.sparkle(this.cx, this.cy);
+        return;
+      }
+    }
+  }
+  draw(ctx, game) {
+    const ARC = [0, 1, 2, 2, 2, 2, 2, 2, 1, 0];
+    const sx = Math.round(this.x - game.cam.x);
+    const sy = Math.round(this.y - game.cam.y);
+    const wobble = (game.frame >> 2) % 2;
+    for (let a = 0; a < 2; a++) {
+      ctx.fillStyle = a === 0 ? '#ffffff' : '#90e8ff';
+      ARC.forEach((o, i) => {
+        const x = this.dir > 0 ? a * 3 + o + wobble : 7 - (a * 3 + o + wobble);
+        ctx.fillRect(sx + x, sy + i, 1, 1);
+      });
+    }
+  }
+}
+
+// Level exit. Locked (barred) while the level's boss is alive.
 export class Door extends Entity {
   constructor(tx, ty) {
     super(tx * TILE + 4, (ty - 1) * TILE + 4, 8, 28);
     this.tx = tx;
     this.ty = ty;
+    this.locked = false;
   }
   draw(ctx, game) {
-    drawAt(ctx, game.tileset.door, this.tx * TILE, (this.ty - 1) * TILE, game.cam);
+    const x = this.tx * TILE;
+    const y = (this.ty - 1) * TILE;
+    drawAt(ctx, game.tileset.door, x, y, game.cam);
+    if (this.locked) {
+      ctx.fillStyle = '#303040';
+      for (const bx of [3, 7, 11]) ctx.fillRect(Math.round(x + bx - game.cam.x), Math.round(y + 6 - game.cam.y), 2, 26);
+      ctx.fillRect(Math.round(x + 2 - game.cam.x), Math.round(y + 16 - game.cam.y), 12, 2);
+    }
   }
 }
