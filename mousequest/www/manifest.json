@@ -1,0 +1,19 @@
+{
+    "name": "Mouse Quest",
+    "short_name": "Mouse Quest",
+    "description": "A retro side-scrolling platform adventure starring a big-eared mouse",
+    "start_url": "./",
+    "scope": "./",
+    "display": "fullscreen",
+    "orientation": "landscape",
+    "background_color": "#000000",
+    "theme_color": "#000000",
+    "icons": [
+        {
+            "src": "icon.svg",
+            "sizes": "any",
+            "type": "image/svg+xml",
+            "purpose": "any maskable"
+        }
+    ]
+}

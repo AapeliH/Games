@@ -1,0 +1,109 @@
+html, body {
+  margin: 0;
+  height: 100%;
+  background: #000;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#game {
+  display: block;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+/* ---------- touch controls ---------- */
+#touch {
+  display: none;
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+#touch.on { display: block; }
+
+#dpad, .btn, #pausebtn, #bagbtn { pointer-events: auto; }
+
+#dpad {
+  position: absolute;
+  left: calc(16px + env(safe-area-inset-left));
+  bottom: 16px;
+  width: 140px;
+  height: 140px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+  border: 2px solid rgba(255, 255, 255, 0.25);
+}
+.arrow {
+  position: absolute;
+  width: 0;
+  height: 0;
+  border: 14px solid transparent;
+  opacity: 0.55;
+}
+.arrow.up    { left: 56px; top: 8px;     border-bottom-color: #fff; border-top-width: 0; }
+.arrow.down  { left: 56px; bottom: 8px;  border-top-color: #fff;    border-bottom-width: 0; }
+.arrow.left  { top: 56px;  left: 8px;    border-right-color: #fff;  border-left-width: 0; }
+.arrow.right { top: 56px;  right: 8px;   border-left-color: #fff;   border-right-width: 0; }
+#dpad[data-dirs~="up"] .arrow.up,
+#dpad[data-dirs~="down"] .arrow.down,
+#dpad[data-dirs~="left"] .arrow.left,
+#dpad[data-dirs~="right"] .arrow.right { opacity: 1; }
+
+#buttons {
+  position: absolute;
+  right: calc(16px + env(safe-area-inset-right));
+  bottom: 16px;
+  width: 170px;
+  height: 200px;
+}
+.btn {
+  position: absolute;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.4);
+  color: #fff;
+  font: bold 13px monospace;
+  opacity: 0.75;
+}
+.btn.stab { left: 0; bottom: 10px; background: rgba(60, 110, 230, 0.55); }
+.btn.jump { right: 0; bottom: 50px; background: rgba(220, 60, 50, 0.55); }
+.btn.magic { left: 20px; bottom: 100px; width: 58px; height: 58px; font-size: 11px; background: rgba(150, 70, 220, 0.55); }
+.btn.pressed { opacity: 1; transform: scale(0.94); }
+
+#bagbtn {
+  position: absolute;
+  top: 8px;
+  right: calc(12px + env(safe-area-inset-right));
+  width: 52px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  background: rgba(120, 80, 30, 0.6);
+  color: #fff;
+  font: bold 12px monospace;
+}
+
+#pausebtn {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 44px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  background: rgba(0, 0, 0, 0.35);
+  color: #fff;
+  font: bold 12px monospace;
+}
