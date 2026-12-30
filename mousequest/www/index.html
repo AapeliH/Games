@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>Mouse Quest</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="game" width="320" height="192"></canvas>
+
+  <!-- On-screen controls, shown on touch devices -->
+  <div id="touch">
+    <div id="dpad" aria-label="Direction pad">
+      <span class="arrow up"></span>
+      <span class="arrow down"></span>
+      <span class="arrow left"></span>
+      <span class="arrow right"></span>
+    </div>
+    <div id="buttons">
+      <button class="btn stab" data-action="action">STAB</button>
+      <button class="btn jump" data-action="jump">JUMP</button>
+    </div>
+    <button id="pausebtn" data-action="start" aria-label="Pause">II</button>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+{
+  "appId": "com.aapeli.mousequest",
+  "appName": "Mouse Quest",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#000000"
+  }
+}

@@ -1,0 +1,158 @@
+// Levels are built from 20x12 text chunks placed side by side.
+// Rearrange, copy or add chunks to build new stages. Legend:
+//   ' ' empty      '#' ground       'B' brick (stab / headbutt / downthrust to break)
+//   '?' cheese blk 'H' heart block  'S' stone block    '=' one-way platform
+//   '^' spikes     'P' player start 'e' beetle  'b' bat  'c' cheese  'h' heart  'D' exit door
+// Jump reach: about 3 tiles up and 3 tiles across.
+
+const O = {}; // overworld chunks
+
+O.start = [
+  '                    ',
+  '                    ',
+  '                    ',
+  '                    ',
+  '                    ',
+  '                    ',
+  '         ?B?B       ',
+  '                    ',
+  '                    ',
+  '  P         c c  e  ',
+  '####################',
+  '####################',
+];
+
+O.gaps = [
+  '                    ',
+  '                    ',
+  '                    ',
+  '                    ',
+  '                    ',
+  '           c  c     ',
+  '                    ',
+  '          =====     ',
+  '     c              ',
+  '    ===      b      ',
+  '###      ######  ###',
+  '###      ######  ###',
+];
+
+O.bricks = [
+  '                    ',
+  '                    ',
+  '                    ',
+  '                    ',
+  '                    ',
+  '                    ',
+  '       BB?BB        ',
+  '                    ',
+  '                  S ',
+  '    e    e      SSS ',
+  '####################',
+  '####################',
+];
+
+O.spikes = [
+  '                    ',
+  '                    ',
+  '                    ',
+  '                    ',
+  '                    ',
+  '                    ',
+  '      H             ',
+  '               c    ',
+  '  S           ===   ',
+  '  SS  ^^^  b        ',
+  '####################',
+  '####################',
+];
+
+O.platforms = [
+  '                    ',
+  '                    ',
+  '                    ',
+  '                    ',
+  '      b       b     ',
+  '                    ',
+  '   c c c            ',
+  '  =======     ?     ',
+  '                    ',
+  '        e   B  e    ',
+  '######  ############',
+  '######  ############',
+];
+
+O.exit = [
+  '                    ',
+  '                    ',
+  '                    ',
+  '                    ',
+  '                    ',
+  '                    ',
+  '             SSS    ',
+  '            SSSS    ',
+  '           SSSSS    ',
+  '  c c c   SSSSSS  D ',
+  '####################',
+  '####################',
+];
+
+const C = {}; // cave chunks
+
+C.start = [
+  '####################',
+  '####################',
+  '                    ',
+  '                    ',
+  '                    ',
+  '                    ',
+  '        ?   ?       ',
+  '                    ',
+  '                    ',
+  '  P    b     e   c  ',
+  '####################',
+  '####################',
+];
+
+C.climb = [
+  '####################',
+  '#####      #########',
+  '                    ',
+  '                    ',
+  '            c       ',
+  '                    ',
+  '                    ',
+  '           ===      ',
+  '     ==         b   ',
+  '  b          ^^     ',
+  '###   ##############',
+  '###   ##############',
+];
+
+C.vault = [
+  '####################',
+  '####################',
+  '                    ',
+  '                    ',
+  '                    ',
+  '                    ',
+  '      BBBBB         ',
+  '      B c B         ',
+  '      B   B    H    ',
+  '  e   B c B  b   D  ',
+  '####################',
+  '####################',
+];
+
+export const LEVELS = [
+  {
+    name: 'LEVEL 1 - MEADOW',
+    theme: 'overworld',
+    chunks: [O.start, O.gaps, O.bricks, O.spikes, O.platforms, O.gaps, O.exit],
+  },
+  {
+    name: 'LEVEL 2 - CAVE',
+    theme: 'cave',
+    chunks: [C.start, C.climb, C.vault],
+  },
+];
