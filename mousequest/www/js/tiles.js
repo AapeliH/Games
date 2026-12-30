@@ -35,9 +35,7 @@ function tile(draw, w = TILE, h = TILE) {
   return c;
 }
 
-const Q_GLYPH = ['..kkkk..', '.kk..kk.', '.....kk.', '....kk..', '...kk...', '...kk...', '........', '...kk...'];
-
-function block(T, fill, light, shadow, glyph, glyphCol) {
+function block(T, fill, light, shadow) {
   return tile((px) => {
     px(0, 0, T.outline, 16, 16);
     px(1, 1, fill, 14, 14);
@@ -46,16 +44,6 @@ function block(T, fill, light, shadow, glyph, glyphCol) {
     px(1, 14, shadow, 14, 1);
     px(14, 1, shadow, 1, 14);
     for (const [x, y] of [[3, 3], [12, 3], [3, 12], [12, 12]]) px(x, y, T.outline);
-    if (glyph) {
-      glyph.forEach((row, y) =>
-        [...row].forEach((ch, x) => {
-          if (ch === 'k') {
-            px(4 + x + 1, 4 + y + 1, shadow);
-            px(4 + x, 4 + y, glyphCol);
-          }
-        })
-      );
-    }
   });
 }
 
@@ -94,11 +82,6 @@ export function buildTileset(themeName) {
     for (let y = 9; y < 16; y++) { px(0, y, T.mortar); px(8, y, T.mortar); }
   });
 
-  const q = [
-    block(T, '#f8b800', '#fff0a0', '#b06800', Q_GLYPH, '#fff8e0'),
-    block(T, '#f8d050', '#fff8c0', '#c08010', Q_GLYPH, '#ffffff'),
-  ];
-  const used = block(T, '#a05828', '#c88050', '#683010');
   const stone = block(T, T.stone, T.stoneLight, T.stoneDark);
 
   const plat = tile((px) => {
@@ -139,5 +122,5 @@ export function buildTileset(themeName) {
     px(5, 10, '#f8d838', 2, 1);
   }, 16, 32);
 
-  return { ground, groundTop, brick, q, used, stone, plat, spike, door };
+  return { ground, groundTop, brick, stone, plat, spike, door };
 }

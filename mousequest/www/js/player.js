@@ -1,6 +1,8 @@
-// The hero: a mouse with big ears and a sewing-needle sword.
-//   Arrows: move     H: jump (hold for higher)     N: needle stab
-//   Down while in the air: downthrust (bounce on enemies, smash bricks)
+// The hero: a mouse with big ears.
+//   Arrows: move     H: jump (hold for higher)     N: attack
+//   Unarmed, N spins the mouse around and swats with its ears (hits both sides).
+//   With the needle sword (game.weapon === 'needle'), N is a forward stab, and
+//   Down while in the air is a downthrust (bounce on enemies, smash bricks).
 
 import { Entity } from './entity.js';
 import { PHYS, PLAYER } from './config.js';
@@ -14,7 +16,9 @@ export class Player extends Entity {
     this.hp = PLAYER.maxHp;
     this.coyote = 0;
     this.jumpBuf = 0;
-    this.attack = 0;      // frames left in current stab
+    this.attack = 0;      // frames left in current attack
+    this.attackLen = 0;
+    this.attackType = null; // 'stab' (needle) or 'spin' (ears)
     this.cool = 0;
     this.invuln = 0;
     this.knock = 0;       // frames of knockback where input is ignored
@@ -31,7 +35,7 @@ export class Player extends Entity {
     // --- horizontal movement ---
     if (this.knock > 0) {
       this.knock--;
-    } else if (dir !== 0 && !(attacking && this.onGround)) {
+    } else if (dir !== 0 && !(attacking && this.onGround && this.attackType === 'stab')) {
       if (this.onGround && Math.sign(this.vx) === -dir) this.vx += dir * P.friction; // snappy turn
       this.vx += dir * (this.onGround ? P.walkAccel : P.airAccel);
       if (!attacking) this.facing = dir;
@@ -53,32 +57,45 @@ export class Player extends Entity {
     if (!inp.held('jump') && this.vy < P.jumpCut) this.vy = P.jumpCut;
     this.vy = Math.min(this.vy + P.gravity, P.maxFall);
 
-    // --- needle stab ---
+    // --- attack: needle stab if armed, ear spin otherwise ---
     if (this.cool > 0) this.cool--;
     if (this.attack > 0) {
       this.attack--;
       if (this.attack === 0) this.cool = PLAYER.attackCooldown;
     } else if (inp.pressed('action') && this.cool === 0) {
-      this.attack = PLAYER.attackFrames;
-      sfx.stab();
+      if (game.weapon === 'needle') {
+        this.attackType = 'stab';
+        this.attackLen = PLAYER.attackFrames;
+        sfx.stab();
+      } else {
+        this.attackType = 'spin';
+        this.attackLen = PLAYER.spinFrames;
+        sfx.spin();
+      }
+      this.attack = this.attackLen;
     }
 
     this.move(game.level);
     if (this.headTile) game.bumpTile(this.headTile.tx, this.headTile.ty);
 
-    this.downthrust = !this.onGround && inp.held('down') && this.attack === 0;
+    this.downthrust = game.weapon === 'needle' && !this.onGround && inp.held('down') && this.attack === 0;
     if (this.invuln > 0) this.invuln--;
     this.walkT = this.onGround ? this.walkT + Math.abs(this.vx) : 0;
   }
 
   attackProgress() {
-    return PLAYER.attackFrames - this.attack; // 0 .. attackFrames-1
+    return this.attackLen - this.attack; // 0 .. attackLen-1
   }
 
-  // Hitbox of the forward needle stab, or null when not dangerous
-  stabBox() {
+  // Hitbox of the current attack (stab or ear spin), or null when not dangerous
+  attackBox() {
     if (this.attack <= 0) return null;
     const t = this.attackProgress();
+    if (this.attackType === 'spin') {
+      if (t < PLAYER.spinActive[0] || t > PLAYER.spinActive[1]) return null;
+      const r = PLAYER.spinReach;
+      return { x: this.x - r, y: this.y - 3, w: this.w + r * 2, h: 10 }; // ears, both sides
+    }
     if (t < PLAYER.attackActive[0] || t > PLAYER.attackActive[1]) return null;
     const y = this.y + this.h - 16 + 11;
     return this.facing > 0
@@ -103,11 +120,30 @@ export class Player extends Entity {
   draw(ctx, game, forceFrame = null) {
     if (this.invuln > 0 && (this.invuln >> 2) % 2 === 0 && !forceFrame) return; // blink
     const cam = game.cam;
-    const frame = forceFrame || this.frameName();
-    const spr = game.sprites.mouse[frame][this.facing > 0 ? 'r' : 'l'];
     const sx = Math.round(this.x - 3 - cam.x);
     const sy = Math.round(this.y + this.h - 16 - cam.y);
-    ctx.drawImage(spr, sx, sy);
+
+    if (this.attack > 0 && this.attackType === 'spin' && !forceFrame) {
+      // spin: right -> front -> left -> front ...
+      const t = this.attackProgress();
+      const view = ['r', 'front', 'l', 'front'][Math.floor(t / 3) % 4];
+      const body = this.onGround ? 'stand' : 'jump';
+      ctx.drawImage(view === 'front' ? game.sprites.mouseFront : game.sprites.mouse[body][view], sx, sy);
+      if (t >= PLAYER.spinActive[0] && t <= PLAYER.spinActive[1]) {
+        // swoosh lines where the ears sweep
+        ctx.fillStyle = '#ffffff';
+        const r = PLAYER.spinReach;
+        const lead = Math.floor(t / 3) % 2;
+        for (let i = 0; i < r; i += 2) {
+          ctx.fillRect(sx + 3 - r + i, sy + 1 + ((i >> 1) + lead) % 2 * 3, 1, 1);
+          ctx.fillRect(sx + 13 + i, sy + 1 + ((i >> 1) + lead + 1) % 2 * 3, 1, 1);
+        }
+      }
+      return;
+    }
+
+    const frame = forceFrame || this.frameName();
+    ctx.drawImage(game.sprites.mouse[frame][this.facing > 0 ? 'r' : 'l'], sx, sy);
 
     if (this.attack > 0 && !forceFrame) {
       const t = this.attackProgress();

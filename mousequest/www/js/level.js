@@ -4,14 +4,14 @@ import { TILE } from './config.js';
 
 // Tile legend (characters used in levels.js)
 //   ' '  empty          '#'  ground          'B'  brick (breakable)
-//   '?'  cheese block   'H'  heart block     'X'  used block
 //   'S'  stone block    '='  one-way platform '^' spikes
 // Spawn markers (removed from the map when loaded)
-//   'P'  player start   'e'  beetle   'b'  bat   'c'  cheese   'h'  heart   'D'  exit door
-export const SOLID = new Set(['#', 'B', '?', 'H', 'X', 'S']);
+//   'P'  player start   'e'  beetle   'b'  bat   'c'  cheese   'h'  heart
+//   'w'  needle sword (equipment)    'D'  exit door
+export const SOLID = new Set(['#', 'B', 'S']);
 export const ONE_WAY = new Set(['=']);
 export const HAZARD = new Set(['^']);
-const SPAWNS = new Set(['P', 'e', 'b', 'c', 'h', 'D']);
+const SPAWNS = new Set(['P', 'e', 'b', 'c', 'h', 'w', 'D']);
 
 export function assembleChunks(chunks, levelName = '') {
   const height = Math.max(...chunks.map((c) => c.length));

@@ -1,7 +1,8 @@
 # Mouse Quest
 
 A retro side-scrolling action platformer (NES-era style) starring a big-eared
-mouse with a sewing-needle sword. **Draft engine** — story, levels and abilities
+mouse. Unarmed it fights by spinning and swatting with its ears; later it finds a
+sewing-needle sword. **Draft engine** — story, levels and abilities
 are meant to grow from here.
 
 Plain HTML5 Canvas + JavaScript ES modules, no build step and no libraries, so the
@@ -14,13 +15,18 @@ Android app with [Capacitor](https://capacitorjs.com/).
 | --- | --- | --- | --- |
 | Move | Arrow keys | D-pad | D-pad / left stick |
 | Jump (hold = higher) | `H` | JUMP | A |
-| Needle stab | `N` | STAB | X / B |
-| Downthrust | `Down` while in the air | D-pad down | Down |
+| Attack: ear spin (unarmed) / needle stab | `N` | HIT | X / B |
+| Downthrust (needle only) | `Down` while in the air | D-pad down | Down |
 | Pause | `Enter` / `P` / `Esc` | II | Start |
 | Mute | `M` | – | – |
 
-Stomp or stab enemies. The stab and downthrust also smash bricks and open `?` blocks.
-100 cheese = extra life.
+Stomp, ear-spin or stab enemies. The ear spin hits both sides at once. The needle
+sword lies further into level 1: once you have it, `N` becomes a longer forward stab
+that breaks bricks, and the downthrust unlocks. Bricks can also be broken by
+jumping into them from below.
+
+Slain enemies randomly drop cheese or hearts (tables in `js/loot.js`). Drops vanish
+after about 8 seconds. 100 cheese = extra life.
 
 ## Run locally
 
@@ -42,8 +48,9 @@ mousequest/
 │       ├── main.js        entry point, canvas scaling, fixed 60 Hz loop
 │       ├── config.js      physics + player tuning values
 │       ├── game.js        state machine, collisions between things, HUD, rendering
-│       ├── player.js      the mouse: movement, jump, stab, downthrust
-│       ├── entities.js    enemies (Beetle, Bat), pickups, exit door
+│       ├── player.js      the mouse: movement, jump, ear spin, stab, downthrust
+│       ├── entities.js    enemies (Beetle, Bat), pickups, equipment, exit door
+│       ├── loot.js        what enemies drop, with weights  ← tune drops here
 │       ├── entity.js      base class: AABB vs tile-map collision
 │       ├── level.js       tile legend + map loading
 │       ├── levels.js      level data as 20x12 text chunks  ← edit levels here
@@ -62,7 +69,11 @@ mousequest/
 - **New level:** add chunks in `levels.js` and a new entry in `LEVELS`. Each chunk is
   20 characters × 12 rows; the legend is at the top of the file.
 - **New enemy:** subclass `Enemy` in `entities.js`, pick a map character, and add
-  it to `Game.spawn()` in `game.js`.
+  it to `Game.spawn()` in `game.js`. Set `this.loot` to a table name from `loot.js`.
+- **New loot item:** add it to a table in `loot.js` and to the `make` list in
+  `Game.dropLoot()`.
+- **New equipment:** `game.weapon` holds what the mouse carries; see
+  `NeedlePickup` and the attack code in `player.js`.
 - **New sprite:** add a text grid in `gfx.js` (colors come from `PAL`) and return it
   from `buildSprites()`.
 - **Game feel:** tune jump height, speed, gravity etc. in `config.js`.

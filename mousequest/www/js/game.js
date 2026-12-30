@@ -5,7 +5,8 @@ import { Level, HAZARD } from './level.js';
 import { LEVELS } from './levels.js';
 import { overlap } from './entity.js';
 import { Player } from './player.js';
-import { Beetle, Bat, Cheese, PopCheese, HeartItem, Door } from './entities.js';
+import { Beetle, Bat, Cheese, HeartItem, NeedlePickup, Door } from './entities.js';
+import { rollLoot } from './loot.js';
 import { buildSprites, drawText, textWidth } from './gfx.js';
 import { buildTileset } from './tiles.js';
 import { buildBackground, drawBackground } from './background.js';
@@ -27,6 +28,7 @@ export class Game {
     this.lives = PLAYER.startLives;
     this.score = 0;
     this.cheese = 0;
+    this.weapon = null; // equipment: null (ears only) or 'needle'
     this.muted = false;
     this.startTitle();
   }
@@ -42,6 +44,7 @@ export class Game {
     this.lives = PLAYER.startLives;
     this.score = 0;
     this.cheese = 0;
+    this.weapon = null;
     this.loadLevel(0);
     this.state = 'play';
   }
@@ -67,7 +70,11 @@ export class Game {
     this.cam = { x: 0, y: 0 };
     this.updateCamera(true);
     this.stateTimer = 0;
-    this.banner = { text: this.level.name, t: 150 };
+    this.showBanner([this.level.name], 150);
+  }
+
+  showBanner(lines, frames) {
+    this.banner = { lines, t: frames };
   }
 
   // Map character -> entity. Register new enemy / item types here.
@@ -77,6 +84,7 @@ export class Game {
       case 'b': this.enemies.push(new Bat(tx, ty)); break;
       case 'c': this.items.push(new Cheese(tx, ty)); break;
       case 'h': this.items.push(new HeartItem(tx, ty)); break;
+      case 'w': if (this.weapon !== 'needle') this.items.push(new NeedlePickup(tx, ty)); break;
       case 'D': this.door = new Door(tx, ty); break;
     }
   }
@@ -99,6 +107,14 @@ export class Game {
     }
   }
 
+  // Called when an enemy dies: roll its loot table and toss the item out
+  dropLoot(enemy) {
+    let item = rollLoot(enemy.loot);
+    if (item === 'heart' && this.player.hp >= PLAYER.maxHp) item = 'cheese'; // no wasted hearts
+    const make = { cheese: () => new Cheese(), heart: () => new HeartItem() }[item];
+    if (make) this.items.push(make().makeDrop(enemy.cx, enemy.cy));
+  }
+
   poof(x, y) {
     for (let i = 0; i < 10; i++) {
       const a = (i / 10) * Math.PI * 2;
@@ -114,22 +130,7 @@ export class Game {
 
   // Player's head (or needle) hit a block
   bumpTile(tx, ty) {
-    const c = this.level.get(tx, ty);
-    if (c === 'B') return this.breakBrick(tx, ty);
-    if (c === '?' || c === 'H') {
-      this.level.set(tx, ty, 'X');
-      this.bumps.set(`${tx},${ty}`, 0);
-      if (c === '?') {
-        this.items.push(new PopCheese(tx, ty));
-        this.addCheese(1);
-        sfx.cheese();
-      } else {
-        this.items.push(new HeartItem(tx, ty, true));
-        sfx.bump();
-      }
-      this.hitEnemiesOnTop(tx, ty);
-      return;
-    }
+    if (this.level.get(tx, ty) === 'B') return this.breakBrick(tx, ty);
     sfx.bump();
   }
 
@@ -150,16 +151,15 @@ export class Game {
     for (const e of this.enemies) if (overlap(box, e)) e.hurt(this, 99, 0);
   }
 
-  // Stab / downthrust can break bricks and open ? blocks. Returns true if it hit one.
+  // Needle stab / downthrust breaks bricks. Returns true if it hit one.
   hitTilesIn(box) {
     let hit = false;
     const x0 = Math.floor(box.x / TILE), x1 = Math.floor((box.x + box.w - 0.01) / TILE);
     const y0 = Math.floor(box.y / TILE), y1 = Math.floor((box.y + box.h - 0.01) / TILE);
     for (let ty = y0; ty <= y1; ty++) {
       for (let tx = x0; tx <= x1; tx++) {
-        const c = this.level.get(tx, ty);
-        if (c === 'B' || c === '?' || c === 'H') {
-          this.bumpTile(tx, ty);
+        if (this.level.get(tx, ty) === 'B') {
+          this.breakBrick(tx, ty);
           hit = true;
         }
       }
@@ -297,16 +297,16 @@ export class Game {
 
     for (const e of this.enemies) e.update(this);
 
-    // needle stab
-    const sb = p.stabBox();
-    if (sb) {
+    // needle stab or ear spin
+    const ab = p.attackBox();
+    if (ab) {
       for (const e of this.enemies) {
-        if (!e.dead && e.hurtTimer === 0 && overlap(sb, e)) {
-          e.hurt(this, 1, p.facing);
+        if (!e.dead && e.hurtTimer === 0 && overlap(ab, e)) {
+          e.hurt(this, 1, p.attackType === 'stab' ? p.facing : Math.sign(e.cx - p.cx) || 1);
           sfx.hit();
         }
       }
-      this.hitTilesIn(sb);
+      if (p.attackType === 'stab') this.hitTilesIn(ab); // only the needle breaks bricks
     }
 
     // downthrust
@@ -339,7 +339,7 @@ export class Game {
 
     for (const it of this.items) {
       it.update(this);
-      if (!it.dead && !it.noTouch && overlap(p, it)) it.collect(this);
+      if (!it.dead && overlap(p, it)) it.collect(this);
     }
 
     if (this.door && this.state === 'play' && overlap(p, this.door)) {
@@ -409,7 +409,6 @@ export class Game {
     const x1 = Math.min(L.w - 1, Math.floor((this.cam.x + this.viewW) / TILE));
     const y0 = Math.max(0, Math.floor(this.cam.y / TILE));
     const y1 = Math.min(L.h - 1, Math.floor((this.cam.y + this.viewH) / TILE));
-    const qFrame = Math.floor(this.frame / 12) % 4 === 3 ? 1 : 0;
     for (let ty = y0; ty <= y1; ty++) {
       for (let tx = x0; tx <= x1; tx++) {
         const c = L.tiles[ty][tx];
@@ -417,8 +416,6 @@ export class Game {
         switch (c) {
           case '#': img = L.isSolid(tx, ty - 1) || ty === 0 ? ts.ground : ts.groundTop; break;
           case 'B': img = ts.brick; break;
-          case '?': case 'H': img = ts.q[qFrame]; break;
-          case 'X': img = ts.used; break;
           case 'S': img = ts.stone; break;
           case '=': img = ts.plat; break;
           case '^': img = ts.spike; break;
@@ -443,6 +440,7 @@ export class Game {
     drawText(ctx, 'X' + String(this.cheese).padStart(2, '0'), 50, 7, '#fff8a0');
     ctx.drawImage(s.headIcon, 76, 5);
     drawText(ctx, 'X' + this.lives, 86, 7);
+    if (this.weapon === 'needle') ctx.drawImage(s.needle, 104, 3);
     const score = String(this.score).padStart(6, '0');
     drawText(ctx, score, this.viewW - textWidth(score) - 6, 7);
     if (this.muted) drawText(ctx, 'MUTE', this.viewW - 30, 16, '#a0a0a0');
@@ -454,9 +452,10 @@ export class Game {
       ctx.fillStyle = 'rgba(0,0,0,0.6)';
       ctx.fillRect(0, y, this.viewW, h);
     };
-    if (this.banner && this.state === 'play' && this.banner.t > 0 && this.banner.t < 140) {
-      band(70, 20);
-      this.centerText(this.banner.text, 77, '#ffffff');
+    if (this.banner && this.state === 'play' && this.banner.t > 0) {
+      const lines = this.banner.lines;
+      band(70, 10 + lines.length * 10);
+      lines.forEach((line, i) => this.centerText(line, 77 + i * 10, i === 0 ? '#ffffff' : '#a8d8ff'));
     }
     switch (this.state) {
       case 'pause':
@@ -491,7 +490,7 @@ export class Game {
     const m = this.sprites.mouse[(this.frame >> 4) % 2 ? 'walk1' : 'walk2'].r;
     ctx.drawImage(m, Math.round(this.viewW / 2 - 24), 58, 48, 48);
     if ((this.frame >> 5) % 2 === 0) this.centerText('PRESS H TO START', 112, '#ffffff');
-    this.centerText('ARROWS MOVE  H JUMP  N STAB', 128, '#a8d8ff');
-    this.centerText('DOWN IN AIR: DOWNTHRUST   M: MUTE', 138, '#a8d8ff');
+    this.centerText('ARROWS MOVE  H JUMP  N ATTACK', 128, '#a8d8ff');
+    this.centerText('FIND A WEAPON ON YOUR WAY!   M: MUTE', 138, '#a8d8ff');
   }
 }

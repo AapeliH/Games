@@ -10,8 +10,9 @@ The repository is intended as a home for simple games that can be played in a we
 
 **Location:** [mousequest/](mousequest/) — play at `mousequest/www/`
 
-A retro side-scrolling action platformer starring a big-eared mouse with a
-needle sword. Arrow keys move, `H` jumps, `N` stabs. Vanilla JS + Canvas, playable
+A retro side-scrolling action platformer starring a big-eared mouse that
+fights with an ear spin until it finds a needle sword. Arrow keys move, `H`
+jumps, `N` attacks. Vanilla JS + Canvas, playable
 in the browser and packaged for Android with Capacitor. Draft engine, still growing.
 
 ### FPL League Dashboard

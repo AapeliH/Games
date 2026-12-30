@@ -17,6 +17,7 @@ export class Enemy extends Entity {
     this.stompable = true;
     this.hurtTimer = 0;
     this.awake = false;
+    this.loot = null; // loot table name, see loot.js
   }
 
   hurt(game, dmg, dir) {
@@ -28,6 +29,7 @@ export class Enemy extends Entity {
       this.dead = true;
       game.poof(this.cx, this.cy);
       game.addScore(this.score, this.cx, this.y);
+      game.dropLoot(this);
     }
   }
 
@@ -43,6 +45,7 @@ export class Beetle extends Enemy {
     super(tx * TILE + 1, ty * TILE + TILE - 10, 14, 10);
     this.dir = -1;
     this.speed = 0.45;
+    this.loot = 'beetle';
   }
 
   update(game) {
@@ -74,6 +77,7 @@ export class Bat extends Enemy {
     this.mode = 'hang';
     this.t = 0;
     this.score = 150;
+    this.loot = 'bat';
   }
 
   update(game) {
@@ -104,14 +108,50 @@ export class Bat extends Enemy {
 }
 
 // ---------------------------------------------------------------- pickups
+// Placed in the map they sit still (cheese bobs). Created with makeDrop()
+// they pop out of a slain enemy, fall, and vanish after a few seconds.
 
-export class Cheese extends Entity {
-  constructor(tx, ty) {
+const DROP_LIFE = 480;   // frames a dropped item stays (8 s)
+const DROP_BLINK = 120;  // blinks during the last 2 s
+
+export class Pickup extends Entity {
+  constructor(x, y, w, h) {
+    super(x, y, w, h);
+    this.dropped = false;
+    this.life = Infinity;
+  }
+
+  // Centre the item on (cx, cy) and toss it upward
+  makeDrop(cx, cy) {
+    this.x = cx - this.w / 2;
+    this.y = cy - this.h / 2;
+    this.dropped = true;
+    this.vy = -2.8;
+    this.vx = (Math.random() - 0.5) * 1.2;
+    this.life = DROP_LIFE;
+    return this;
+  }
+
+  updateDrop(game) {
+    this.vy = Math.min(this.vy + 0.2, 4);
+    this.move(game.level);
+    if (this.onGround) this.vx *= 0.8;
+    if (--this.life <= 0 || this.y > game.level.pixelH) this.dead = true;
+  }
+
+  hidden(game) {
+    return this.dropped && this.life < DROP_BLINK && (game.frame >> 2) % 2 === 0;
+  }
+}
+
+export class Cheese extends Pickup {
+  constructor(tx = 0, ty = 0) {
     super(tx * TILE + 2, ty * TILE + 4, 12, 9);
     this.baseY = this.y;
   }
   update(game) {
-    this.y = this.baseY + Math.round(Math.sin((game.frame + this.x) * 0.08) * 1.5);
+    if (this.dropped) this.updateDrop(game);
+    else this.y = this.baseY + Math.round(Math.sin((game.frame + this.x) * 0.08) * 1.5);
   }
   collect(game) {
     this.dead = true;
@@ -120,41 +160,18 @@ export class Cheese extends Entity {
     game.sparkle(this.cx, this.cy);
   }
   draw(ctx, game) {
-    drawAt(ctx, game.sprites.cheese, this.x, this.y, game.cam);
+    if (!this.hidden(game)) drawAt(ctx, game.sprites.cheese, this.x, this.y, game.cam);
   }
 }
 
-// Cheese that pops out of a ? block and is collected automatically
-export class PopCheese extends Entity {
-  constructor(tx, ty) {
-    super(tx * TILE + 2, ty * TILE - 10, 12, 9);
-    this.vy = -4;
-    this.life = 26;
-    this.noTouch = true;
+export class HeartItem extends Pickup {
+  constructor(tx = 0, ty = 0) {
+    super(tx * TILE + 4, ty * TILE + 8, 8, 7);
   }
   update(game) {
-    this.vy += 0.3;
-    this.y += this.vy;
-    if (--this.life <= 0) {
-      this.dead = true;
-      game.sparkle(this.cx, this.cy);
-    }
-  }
-  draw(ctx, game) {
-    drawAt(ctx, game.sprites.cheese, this.x, this.y, game.cam);
-  }
-}
-
-export class HeartItem extends Entity {
-  constructor(tx, ty, fromBlock = false) {
-    super(tx * TILE + 4, ty * TILE + (fromBlock ? -8 : 8), 8, 7);
-    this.vy = fromBlock ? -3 : 0;
-    this.grav = true;
-  }
-  update(game) {
+    if (this.dropped) return this.updateDrop(game);
     this.vy = Math.min(this.vy + 0.2, 3);
     this.move(game.level);
-    if (this.y > game.level.pixelH) this.dead = true;
   }
   collect(game) {
     this.dead = true;
@@ -163,7 +180,30 @@ export class HeartItem extends Entity {
     game.sparkle(this.cx, this.cy);
   }
   draw(ctx, game) {
-    drawAt(ctx, game.sprites.heart, this.x, this.y, game.cam);
+    if (!this.hidden(game)) drawAt(ctx, game.sprites.heart, this.x, this.y, game.cam);
+  }
+}
+
+// Equipment: the needle sword. Picking it up turns the ear spin into a stab
+// and unlocks the downthrust.
+export class NeedlePickup extends Pickup {
+  constructor(tx, ty) {
+    super(tx * TILE + 2, ty * TILE + 3, 12, 11);
+    this.baseY = this.y;
+  }
+  update(game) {
+    this.y = this.baseY + Math.round(Math.sin(game.frame * 0.06) * 2);
+    if (game.frame % 40 === 0) game.sparkle(this.x + 11, this.y + 1);
+  }
+  collect(game) {
+    this.dead = true;
+    game.weapon = 'needle';
+    sfx.item();
+    game.sparkle(this.cx, this.cy);
+    game.showBanner(['YOU FOUND THE NEEDLE SWORD!', 'N: STAB   DOWN IN AIR: DOWNTHRUST'], 240);
+  }
+  draw(ctx, game) {
+    drawAt(ctx, game.sprites.needle, this.x, this.y, game.cam);
   }
 }
 

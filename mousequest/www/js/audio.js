@@ -53,6 +53,11 @@ const seq = (notes, step, opts = {}) =>
 export const sfx = {
   jump: () => tone({ freq: 240, to: 620, dur: 0.14, vol: 0.05 }),
   stab: () => tone({ freq: 1200, to: 400, dur: 0.06, type: 'sawtooth', vol: 0.035 }),
+  spin: () => {
+    tone({ freq: 300, to: 900, dur: 0.09, type: 'triangle', vol: 0.06 });
+    tone({ freq: 300, to: 900, dur: 0.09, type: 'triangle', vol: 0.05, delay: 0.1 });
+  },
+  item: () => seq([523, 659, 784, 1047, 1319, 1568], 0.08, { vol: 0.05 }),
   hit: () => noise(0.08, 0.12),
   stomp: () => tone({ freq: 520, to: 140, dur: 0.12, vol: 0.07 }),
   cheese: () => seq([988, 1319], 0.06, { vol: 0.05 }),

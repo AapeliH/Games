@@ -1,8 +1,9 @@
 // Levels are built from 20x12 text chunks placed side by side.
 // Rearrange, copy or add chunks to build new stages. Legend:
 //   ' ' empty      '#' ground       'B' brick (stab / headbutt / downthrust to break)
-//   '?' cheese blk 'H' heart block  'S' stone block    '=' one-way platform
-//   '^' spikes     'P' player start 'e' beetle  'b' bat  'c' cheese  'h' heart  'D' exit door
+//   'S' stone block  '=' one-way platform  '^' spikes
+//   'P' player start 'e' beetle  'b' bat  'c' cheese  'h' heart  'w' needle sword  'D' exit door
+// Enemies drop random loot when slain (tables in loot.js).
 // Jump reach: about 3 tiles up and 3 tiles across.
 
 const O = {}; // overworld chunks
@@ -14,7 +15,7 @@ O.start = [
   '                    ',
   '                    ',
   '                    ',
-  '         ?B?B       ',
+  '         BBBB       ',
   '                    ',
   '                    ',
   '  P         c c  e  ',
@@ -44,9 +45,9 @@ O.bricks = [
   '                    ',
   '                    ',
   '                    ',
-  '       BB?BB        ',
+  '       BBBBB        ',
   '                    ',
-  '                  S ',
+  '                  Sw',
   '    e    e      SSS ',
   '####################',
   '####################',
@@ -59,7 +60,7 @@ O.spikes = [
   '                    ',
   '                    ',
   '                    ',
-  '      H             ',
+  '                    ',
   '               c    ',
   '  S           ===   ',
   '  SS  ^^^  b        ',
@@ -75,7 +76,7 @@ O.platforms = [
   '      b       b     ',
   '                    ',
   '   c c c            ',
-  '  =======     ?     ',
+  '  =======     B     ',
   '                    ',
   '        e   B  e    ',
   '######  ############',
@@ -106,7 +107,7 @@ C.start = [
   '                    ',
   '                    ',
   '                    ',
-  '        ?   ?       ',
+  '        B   B       ',
   '                    ',
   '                    ',
   '  P    b     e   c  ',
@@ -138,7 +139,7 @@ C.vault = [
   '                    ',
   '      BBBBB         ',
   '      B c B         ',
-  '      B   B    H    ',
+  '      B   B         ',
   '  e   B c B  b   D  ',
   '####################',
   '####################',

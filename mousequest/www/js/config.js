@@ -25,6 +25,9 @@ export const PLAYER = {
   invulnFrames: 90,
   attackFrames: 16,       // total length of a needle stab
   attackActive: [3, 12],  // frames (from start) where the stab hurts
+  spinFrames: 20,         // unarmed ear spin (used when no weapon is equipped)
+  spinActive: [2, 16],
+  spinReach: 8,           // how far the ears reach past the body on each side
   attackCooldown: 6,
   stompBounce: -4.2,
   downthrustBounce: -4.8,

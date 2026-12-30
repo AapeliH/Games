@@ -16,6 +16,7 @@ export const PAL = {
   l: '#d0a0ff',
   d: '#6a3a88', // bat wing
   e: '#40404c', // empty heart
+  s: '#a8b4c8', // needle steel
 };
 
 export function canvas(w, h) {
@@ -90,6 +91,41 @@ const M_LEGS = {
   down: ['k....kgkgk......', '.kk..kkkkk......'],
 };
 
+// Facing the camera, used mid ear-spin
+const M_FRONT = [
+  '.kkkk......kkkk.',
+  'kggggk....kggggk',
+  'kgppgk....kgppgk',
+  'kgppgkkkkkkgppgk',
+  'kggggggggggggggk',
+  '.kkggggggggggkk.',
+  '...kgwkggkwgk...',
+  '...kgwkggkwgk...',
+  '...kggggggggk...',
+  '....kgggpggk....',
+  '.....krrrrk.....',
+  '....krrrrrrk....',
+  '...kgkrrrrkgk...',
+  '...kkkRRRRkkk...',
+  '....kgk..kgk....',
+  '...kkkk..kkkk...',
+];
+
+// ------------------------------------------------------------------ equipment
+const NEEDLE = [
+  '...........w',
+  '..........sw',
+  '.........sw.',
+  '........sw..',
+  '.......sw...',
+  '......sw....',
+  '.....sw.....',
+  '..oosw......',
+  '..o.o.......',
+  '.o.oo.......',
+  'o...........',
+];
+
 // ------------------------------------------------------------------ enemies
 const BEETLE_TOP = [
   '................',
@@ -158,6 +194,8 @@ export function buildSprites() {
 
   return {
     mouse,
+    mouseFront: makeSprite(M_FRONT),
+    needle: makeSprite(NEEDLE),
     beetle1: pair(BEETLE_1),
     beetle2: pair(BEETLE_2),
     batUp: pair(BAT_UP),
