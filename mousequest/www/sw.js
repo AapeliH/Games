@@ -1,7 +1,7 @@
 // Network-first service worker: always tries to fetch the latest version,
 // falls back to the cache when offline. Bump CACHE and list new files here
 // (for example a new level in js/levels/) so they also work offline.
-const CACHE = 'mousequest-v8';
+const CACHE = 'mousequest-v11';
 
 const ASSETS = [
     './',

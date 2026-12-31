@@ -160,6 +160,20 @@ const POTION = [
   '..kkkk..',
 ];
 
+// round-bottomed flask with a cork (purple: raises max mana)
+const FLASK = [
+  '...kk...',
+  '..knnk..',
+  '..kwxk..',
+  '..kxxk..',
+  '.kwxxxk.',
+  'kwxxxxxk',
+  'kxxxxxXk',
+  'kxxxxXXk',
+  '.kXXXXk.',
+  '..kkkk..',
+];
+
 const STICK = [
   '..........kk',
   '.........knk',
@@ -263,6 +277,7 @@ export function buildSprites() {
     needle: makeSprite(NEEDLE),
     stick: makeSprite(STICK, { ...PAL, n: '#b07038' }),
     pizza: makeSprite(PIZZA, { ...PAL, n: '#d89040' }),
+    flask: makeSprite(FLASK, { ...PAL, n: '#a06030', x: '#b058f0', X: '#6020a0' }),
     potionRed: makeSprite(POTION, { ...PAL, n: '#a06030', x: '#f04040', X: '#901818' }),
     potionBlue: makeSprite(POTION, { ...PAL, n: '#a06030', x: '#4890ff', X: '#1c3c98' }),
     beetle1: pair(BEETLE_1),
