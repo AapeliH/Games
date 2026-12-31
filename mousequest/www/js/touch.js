@@ -6,7 +6,7 @@ export function setupTouch(input) {
 
   const isTouch = window.matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
   if (isTouch) root.classList.add('on');
-  window.addEventListener('touchstart', () => root.classList.add('on'), { once: true, passive: true });
+  window.addEventListener('touchstart', () => root.classList.add('on'), { passive: true });
 
   // Action buttons (jump / stab / pause)
   root.querySelectorAll('[data-action]').forEach((btn) => {

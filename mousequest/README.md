@@ -15,14 +15,24 @@ Android app with [Capacitor](https://capacitorjs.com/).
 | --- | --- | --- | --- |
 | Move | Arrow keys | D-pad | D-pad / left stick |
 | Jump (hold = higher) | `H` | JUMP | A |
-| Attack: ear spin (unarmed) / weapon stab | `N` | HIT | X / B |
+| Attack: ear spin (unarmed) / weapon stab | `N` | HIT | X |
 | Downthrust (with a weapon) | `Down` while in the air | D-pad down | Down |
 | Cast spell (costs mana) | `J` | MAGIC | Y |
-| Switch spell | `K` | tap the spell box | LT / RT |
+| Switch spell | `K` | tap the spell box | B |
 | Backpack (pauses) | `I` or `B` | BAG | Back / Select |
-| Use belt slot 1–4 | `1` `2` `3` `4` | tap the slot | LB / RB (slots 1–2) |
+| Use belt slot 1–4 | `1` `2` `3` `4` | tap the slot | LB / RB / LT / RT |
+| Close backpack / dialog, resume from pause | `I` / `H` / `P` | BAG | B |
 | Pause | `Enter` / `P` / `Esc` | II | Start |
-| Mute | `M` | – | – |
+| Mute | `M` | – | R3 (click right stick) |
+
+Gamepad names are Xbox style; on a PlayStation pad A = Cross, B = Circle,
+X = Square, Y = Triangle. Plug in or pair a controller any time (press a button so
+the browser notices it). On-screen prompts switch to the buttons of whatever you
+used last, the touch buttons hide while you play with a gamepad, and the
+controller rumbles when you get hurt or beat a boss (where the browser supports
+it). If the gamepad disconnects during a level, the game pauses. The Android app's
+WebView supports the same gamepad API, so controllers should work there too
+(not tried on a device yet).
 
 Stomp, ear-spin or stab enemies. The ear spin hits both sides at once. The needle
 sword lies further into level 1: once you have it, `N` becomes a longer forward stab
@@ -55,6 +65,24 @@ be hurt. At half health he gets faster. Stomping him does 10 damage.
 The first time you beat him he drops his **stick** and a **pizza**. Eat the pizza
 from the backpack (`H`) to raise your maximum health by 20 for good. Replaying the
 cave lets you fight him again, but without the loot.
+
+### Grubsnout the anteater (boss)
+
+At the end of the Hilltops (level 3), past a rest stop with a heart and potions,
+waits **Grubsnout**, a giant anteater (100 health). Like Old Snapper, he keeps the
+exit door barred until he is beaten, so you need to beat him to clear level 3 and
+finish the wizard's quest.
+
+- He shuffles toward you on all fours. When he stops and **sniffs**, his long
+  **tongue** is about to shoot out along the ground: jump over it.
+- Every few attacks he **rears up** on his hind legs and **slams** the ground.
+  Shockwaves roll out both ways: jump over them too.
+- After each attack he stops, **tired** and panting: the best moment to hit him.
+- At half health he gets angry: he moves faster, his tongue reaches further, and
+  he slams twice.
+
+The first time you beat him he drops a **pizza** (+20 maximum health) and a mana
+potion.
 
 Slain enemies randomly drop cheese, hearts, and health or mana potions (tables in
 `js/loot.js`). Drops vanish after about 8 seconds. 100 cheese = extra life.
@@ -128,6 +156,7 @@ mousequest/
 │       ├── player.js      the mouse: movement, jump, ear spin, stab, downthrust
 │       ├── entities.js    enemies (Beetle, Bat) with health + damage, pickups, exit door
 │       ├── boss.js        Old Snapper, the turtle boss: art, attack pattern
+│       ├── anteater.js    Grubsnout, the anteater boss: art, tongue and shockwaves
 │       ├── loot.js        what enemies drop, with weights  ← tune drops here
 │       ├── items.js       weapons (damage, reach) and backpack items  ← tune damage here
 │       ├── spells.js      spells: mana cost, damage, HUD icon, projectile
@@ -144,7 +173,7 @@ mousequest/
 │       ├── gfx.js         pixel-art sprites as text + bitmap font  ← redraw here
 │       ├── tiles.js       tile art per theme (overworld, cave)
 │       ├── background.js  parallax sky / hills / cave
-│       ├── input.js       keyboard + gamepad → named actions
+│       ├── input.js       keyboard + gamepad → named actions, button names for prompts
 │       ├── touch.js       on-screen controls
 │       └── audio.js       generated chiptune sound effects
 ├── capacitor.config.json
@@ -169,9 +198,11 @@ mousequest/
 - **New enemy:** subclass `Enemy` in `entities.js`, pick a map character, and add
   it to `Game.spawn()` in `game.js`. Set `this.loot` to a table name from `loot.js`,
   and `hp` / `damage` for its health and how hard it hits.
-- **New boss:** see `TurtleBoss` in `boss.js`. Set `boss = true`, an `id`, a `name`
-  and a `drops` list of guaranteed item ids. A level with a boss locks its exit door
-  until the boss falls, and the drops are given only the first time.
+- **New boss:** see `TurtleBoss` in `boss.js` or `AnteaterBoss` in `anteater.js`.
+  Set `boss = true`, an `id`, a `name` and a `drops` list of guaranteed item ids. A
+  level with a boss locks its exit door until the boss falls, and the drops are given
+  only the first time. `attackBox()` may return a list of hitboxes, each with its own
+  `damage`.
 - **New backpack item:** add it to `ITEMS` in `items.js` (name, sprite, stack size,
   whether it fits the belt, and a `use()` function), draw its sprite in `gfx.js`, and
   add its id to a loot table in `loot.js`.

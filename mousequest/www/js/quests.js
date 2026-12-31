@@ -3,6 +3,8 @@
 // (you came back with the goal met and got the reward).
 // Goal: clear the level with id `level`. Reward: the spell `spell`.
 // Dialog lines are at most 36 characters so they fit the dialog box.
+// {action} tokens such as {magic} show the button for that action on the
+// device in use (J on keyboard, Y on a gamepad).
 
 export const QUESTS = {
   fireball: {
@@ -18,8 +20,8 @@ export const QUESTS = {
     reward: [
       'THE WOODS ARE SAFE! WELL DONE.',
       'YOU LEARNED: FIREBALL!',
-      'J CASTS IT, K SWITCHES SPELLS.',
       '4 BLOCKS AWAY, 20 DAMAGE.',
+      'CAST: {magic}   SWITCH SPELL: {spell}',
     ],
     done: ['FIRE IS A GOOD SERVANT', 'BUT A BAD MASTER. USE IT WISELY!'],
   },

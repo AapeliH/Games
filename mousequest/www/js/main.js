@@ -10,6 +10,11 @@ const canvas = document.getElementById('game');
 const input = new Input();
 input.onAnyInput = unlockAudio;
 setupTouch(input);
+// Hide the on-screen buttons while a gamepad is in use; touching the screen brings them back
+input.onDevice = (device) => {
+  const touch = document.getElementById('touch');
+  if (touch && device === 'pad') touch.classList.remove('on');
+};
 
 const game = new Game(canvas, input);
 window.game = game; // handy for debugging in the browser console

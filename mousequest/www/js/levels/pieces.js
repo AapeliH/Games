@@ -7,6 +7,7 @@
 //   'S' stone block  '=' one-way platform  '^' spikes
 //   'P' player start 'e' beetle  'b' bat  'c' cheese  'h' heart  'w' needle sword  'D' exit door
 //   'p' health potion  'q' mana potion  'T' Old Snapper (turtle boss; locks the exit door)
+//   'A' Grubsnout (anteater boss; locks the exit door)
 // Enemies drop random loot when slain (tables in loot.js).
 // Jump reach: about 3 tiles up and 3 tiles across.
 
