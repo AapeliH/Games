@@ -5,6 +5,12 @@
 ## 3. (Later milestones) load save, route to first mode via SceneRouter.
 extends Node2D
 
+## Dev routing: while true, boot hands off straight to the M2 combat Feel Lab
+## so the sandbox (and web build) is playable for feel review. Flip to false
+## when the real main-menu/hub routing lands in a later milestone.
+const DEV_ROUTE_TO_FEEL_LAB := true
+const FEEL_LAB_SCENE := "res://scenes/levels/combat_feel_lab.tscn"
+
 func _ready() -> void:
 	print("[Boot] Questv1 booting (Godot %s)" % Engine.get_version_info()["string"])
 
@@ -38,4 +44,18 @@ func _ready() -> void:
 		return
 	print("[Boot] RNG determinism check passed (stream sample: %d)." % a)
 
-	print("[Boot] M0 boot OK. Placeholder scene - no further routing yet.")
+	print("[Boot] M0 boot OK.")
+
+	# 4. Dev routing to the M2 Feel Lab (see DEV_ROUTE_TO_FEEL_LAB).
+	if DEV_ROUTE_TO_FEEL_LAB:
+		# Deferred: swapping scenes inside _ready trips "parent is busy adding children".
+		_route_to_feel_lab.call_deferred()
+	else:
+		print("[Boot] Dev routing disabled - placeholder scene, no further routing yet.")
+
+
+func _route_to_feel_lab() -> void:
+	print("[Boot] Dev route -> %s" % FEEL_LAB_SCENE)
+	var err := SceneRouter.change_mode(GameState.GameMode.ARENA, FEEL_LAB_SCENE)
+	if err != OK:
+		push_error("[Boot] Failed to route to Feel Lab (%d). Staying on boot scene." % err)

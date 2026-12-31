@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="AttackDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/items/attack_definition.gd" id="1_ad"]
+
+[resource]
+script = ExtResource("1_ad")
+id = "heavy_smash"
+display_name = "Heavy Smash"
+category = 0
+effect_type = 0
+base_damage = 26
+cooldown = 1.0
+mana_cost = 0
+startup = 0.2
+active = 0.1
+recovery = 0.3
+knockback_x = 160.0
+knockback_y = -90.0
+hitstun_duration = 0.3
+blockable = true
+multi_hit = 1

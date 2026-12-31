@@ -6,6 +6,12 @@ extends CharacterBody2D
 
 @export var balance: PlayerBalance = preload("res://data/balance/player_balance.tres")
 
+## Last horizontal facing (1 right, -1 left); drives hitbox/projectile spawn.
+var facing: int = 1
+## Hitstun lockout: when false, movement and jump input are ignored
+## (M2 hit reactions). Enemies (M3) use the same flag.
+var input_enabled: bool = true
+
 var _coyote_timer: float = 0.0
 var _buffer_timer: float = 0.0
 
@@ -40,10 +46,16 @@ func _update_jump_buffer(delta: float) -> void:
 
 func _handle_run() -> void:
 	var direction := Input.get_axis("move_left", "move_right")
+	if not input_enabled:
+		direction = 0.0
+	if direction != 0.0:
+		facing = 1 if direction > 0.0 else -1
 	velocity.x = direction * balance.move_speed
 
 
 func _handle_jump() -> void:
+	if not input_enabled:
+		return
 	var can_jump: bool = is_on_floor() or _coyote_timer > 0.0
 	if _buffer_timer > 0.0 and can_jump:
 		velocity.y = balance.jump_velocity

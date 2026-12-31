@@ -1,0 +1,74 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/world/combat_feel_lab.gd" id="1_lab"]
+[ext_resource type="Script" path="res://scripts/world/follow_camera.gd" id="2_cam"]
+[ext_resource type="Script" path="res://scripts/combat/combat_service.gd" id="3_svc"]
+[ext_resource type="Script" path="res://scripts/core/debug_tools.gd" id="4_dbg"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_ground"]
+size = Vector2(1600, 40)
+
+[node name="CombatFeelLab" type="Node2D"]
+script = ExtResource("1_lab")
+
+[node name="SpawnPoint" type="Marker2D" parent="."]
+position = Vector2(80, 318)
+
+[node name="Camera2D" type="Camera2D" parent="."]
+position = Vector2(80, 260)
+script = ExtResource("2_cam")
+bounds = Rect2(0, -120, 1600, 520)
+
+[node name="CombatService" type="Node" parent="."]
+script = ExtResource("3_svc")
+
+[node name="DebugTools" type="Node" parent="."]
+script = ExtResource("4_dbg")
+
+[node name="Ground" type="StaticBody2D" parent="."]
+position = Vector2(800, 340)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Ground"]
+shape = SubResource("RectangleShape2D_ground")
+
+[node name="Visual" type="ColorRect" parent="Ground"]
+offset_left = -800.0
+offset_top = -20.0
+offset_right = 800.0
+offset_bottom = 20.0
+color = Color(0.32, 0.32, 0.38, 1)
+
+[node name="HUD" type="CanvasLayer" parent="."]
+
+[node name="StatsLabel" type="Label" parent="HUD"]
+offset_left = 8.0
+offset_top = 8.0
+offset_right = 208.0
+offset_bottom = 56.0
+theme_override_font_sizes/font_size = 11
+text = "stats"
+
+[node name="FeedbackLabel" type="Label" parent="HUD"]
+offset_left = 170.0
+offset_top = 8.0
+offset_right = 470.0
+offset_bottom = 28.0
+theme_override_font_sizes/font_size = 11
+horizontal_alignment = 1
+
+[node name="HelpLabel" type="Label" parent="HUD"]
+offset_left = 320.0
+offset_top = 28.0
+offset_right = 636.0
+offset_bottom = 76.0
+theme_override_font_sizes/font_size = 9
+horizontal_alignment = 2
+text = "help"
+
+[node name="SlotLabel" type="Label" parent="HUD"]
+offset_left = 8.0
+offset_top = 320.0
+offset_right = 320.0
+offset_bottom = 356.0
+theme_override_font_sizes/font_size = 11
+text = "slots"

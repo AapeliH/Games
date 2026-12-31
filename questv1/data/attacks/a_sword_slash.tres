@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="AttackDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/items/attack_definition.gd" id="1_ad"]
+
+[resource]
+script = ExtResource("1_ad")
+id = "sword_slash"
+display_name = "Sword Slash"
+category = 0
+effect_type = 0
+base_damage = 12
+cooldown = 0.45
+mana_cost = 0
+startup = 0.06
+active = 0.08
+recovery = 0.12
+knockback_x = 90.0
+knockback_y = -50.0
+hitstun_duration = 0.15
+blockable = true
+multi_hit = 1

@@ -1,6 +1,10 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=7 format=3]
 
-[ext_resource type="Script" path="res://scripts/player/platformer_controller.gd" id="1_pc"]
+[ext_resource type="Script" path="res://scripts/player/player_actor.gd" id="1_pa"]
+[ext_resource type="Script" path="res://scripts/player/player_stats.gd" id="2_ps"]
+[ext_resource type="Script" path="res://scripts/player/progression_service.gd" id="3_pr"]
+[ext_resource type="Script" path="res://scripts/player/attack_slots.gd" id="4_as"]
+[ext_resource type="Script" path="res://scripts/combat/hurtbox.gd" id="5_hb"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_body"]
 size = Vector2(12, 22)
@@ -8,7 +12,7 @@ size = Vector2(12, 22)
 [node name="Player" type="CharacterBody2D" groups=["player"]]
 collision_layer = 1
 collision_mask = 1
-script = ExtResource("1_pc")
+script = ExtResource("1_pa")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
 position = Vector2(0, -11)
@@ -20,3 +24,15 @@ offset_top = -22.0
 offset_right = 6.0
 offset_bottom = 0.0
 color = Color(0.85, 0.85, 0.9, 1)
+
+[node name="PlayerStats" type="Node" parent="."]
+script = ExtResource("2_ps")
+
+[node name="ProgressionService" type="Node" parent="."]
+script = ExtResource("3_pr")
+
+[node name="AttackSlots" type="Node" parent="."]
+script = ExtResource("4_as")
+
+[node name="Hurtbox" type="Area2D" parent="."]
+script = ExtResource("5_hb")

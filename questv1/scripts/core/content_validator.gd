@@ -34,7 +34,45 @@ static func validate() -> Array[String]:
 	var errors: Array[String] = []
 	for path: String in REQUIRED_RESOURCES:
 		_validate_one(path, errors)
+	_validate_attack_files(errors)
 	return errors
+
+
+## M2: every .tres under data/attacks/ must be a sane AttackDefinition
+## (physical attacks cost no mana; spells always do — STATS_AND_DAMAGE.md §6).
+static func _validate_attack_files(errors: Array[String]) -> void:
+	var dir := "res://data/attacks"
+	if not DirAccess.dir_exists_absolute(dir):
+		errors.append("%s: missing attacks directory" % dir)
+		return
+	var seen_ids: Dictionary = {}
+	for file_name: String in DirAccess.get_files_at(dir):
+		if not file_name.ends_with(".tres"):
+			continue
+		var path := dir.path_join(file_name)
+		var res: Resource = load(path)
+		if res == null or not (res is AttackDefinition):
+			errors.append("%s: not a valid AttackDefinition resource" % path)
+			continue
+		var attack := res as AttackDefinition
+		if attack.id.is_empty():
+			errors.append("%s: field 'id' is empty" % path)
+		elif seen_ids.has(attack.id):
+			errors.append("%s: duplicate attack id '%s' (also in %s)" % [path, attack.id, seen_ids[attack.id]])
+		else:
+			seen_ids[attack.id] = path
+		if attack.display_name.is_empty():
+			errors.append("%s: field 'display_name' is empty" % path)
+		if attack.base_damage <= 0:
+			errors.append("%s: field 'base_damage' '%d' must be > 0" % [path, attack.base_damage])
+		if attack.cooldown < 0.0:
+			errors.append("%s: field 'cooldown' '%s' must be >= 0" % [path, attack.cooldown])
+		if attack.startup < 0.0 or attack.active < 0.0 or attack.recovery < 0.0:
+			errors.append("%s: startup/active/recovery must all be >= 0" % path)
+		if attack.category == AttackDefinition.Category.PHYSICAL and attack.mana_cost != 0:
+			errors.append("%s: PHYSICAL attack must have mana_cost 0 (got %d)" % [path, attack.mana_cost])
+		if attack.category == AttackDefinition.Category.SPELL and attack.mana_cost <= 0:
+			errors.append("%s: SPELL attack must have mana_cost > 0 (got %d)" % [path, attack.mana_cost])
 
 
 static func _validate_one(path: String, errors: Array[String]) -> void:

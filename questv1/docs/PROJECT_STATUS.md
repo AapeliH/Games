@@ -4,7 +4,7 @@ Last updated: 2026-12-31
 
 ## Current stage
 
-**M1 — Side-scroll movement: COMPLETE (approved by human feel review, 2026-12-31).** All M1 acceptance criteria met: movement feels responsive, collisions correct, camera readable, sandbox reviewed and approved by the user. Placeholder feel constants in `player_balance.tres` kept as-is (user had no tuning requests). Next up per `AI_BUILD_INSTRUCTIONS.md` §8: **M2 — Combat core, Stat Engine, Feel Lab** (not started).
+**M2 — Combat core, Stat Engine, Feel Lab: implemented, verified, and playtested in the browser (2026-12-31).** All automated checks pass: boot OK, core self-test PASSED, GUT 23/23 (102 asserts, including new end-to-end hit-registration tests), Feel Lab scene smoke-run clean, web export rebuilt. The user confirmed the web build playtest: "now it works perfectly" (movement, melee, fireball, dummy damage). Two combat bugs were found and fixed during the playtest: (1) `Hurtbox` had no `CollisionShape2D` so all hits silently whiffed - it now auto-creates a 20x40 body shape; (2) `Hitbox._process` was missing the STARTUP -> ACTIVE transition so melee never scanned - fixed, plus a freed-attacker guard. `boot.gd` gained a `DEV_ROUTE_TO_FEEL_LAB` dev route (boot hands off straight to the Feel Lab; flip to false when real menu routing lands). Added `tools/webserver.ps1` (static server for `export/web` on port 8765). Awaiting user approval to commit+push M2. Next up per `AI_BUILD_INSTRUCTIONS.md` §8: **M3 — Enemies** (not started).
 
 The project has a concrete vertical slice definition:
 
@@ -91,6 +91,35 @@ Verified: sandbox scene runs headlessly with no script errors; core self-test PA
 - `scripts/player/player_controller.gd` remains a stub for the later orchestration milestone; `PlatformerController` is the movement component only.
 - Hazard currently only triggers respawn; damage wiring comes with the combat milestone.
 - Main scene remains `scenes/boot/boot.tscn`; the sandbox is run via F6 (run current scene) in the editor.
+
+### M2 implementation log (2026-12-31)
+
+Implemented and verified headlessly (Godot 4.8-stable):
+
+- **Stat Engine** (`scripts/core/stat_engine.gd`): base + flat + percent modifier stack per stat, source-id keyed (`add_flat_modifier`/`add_percent_modifier`/`remove_source`), lazy recompute with cache, `stat_changed(stat, old, new)` emitted only on actual change.
+- **PlayerStats** (`scripts/player/player_stats.gd`): health/mana pools, `STAT_*` constants, delegates all derived stats to an internal `StatEngine`; `apply_damage`/`spend_mana`/`can_afford_mana`/`restore_all`; mana regen after `regen_delay` from balance.
+- **DamageCalculator** (`scripts/combat/damage_calculator.gd`): static, spec-exact order — `attack_power` → defense (`raw * defense_k/(defense_k+defense)`) → block → crit → `floor` with `MIN_DAMAGE` clamp; returns `{damage, blocked, crit}`; crit rolls after block; unblockable attacks skip block.
+- **ProgressionService** (`scripts/player/progression_service.gd`): XP curve `100 * level`, level cap 10, level-up applies growth (`health_gain` etc.) and restores health/mana; `leveled_up` signal; `build_state()`/`apply_state()` for SaveService.
+- **Attack system**: `attack_definition.gd` (Resource; melee `MELEE_HITBOX` / `PROJECTILE` kinds), `hitbox.gd` + `hurtbox.gd` (Area2D layers), `projectile.gd` (travel, lifetime, on-hit callback), `attack_executor.gd` (windup/active windows, hit-once per target), `attack_slots.gd` (two slots, cooldown + mana gating at activation, reject reasons `"empty slot"`/`"on cooldown"`/`"insufficient mana"`, mana rejection does NOT start cooldown), `combat_service.gd` (group-based cast routing + `cast_started`/`cast_rejected` signals).
+- **PlayerActor** (`scripts/player/player_actor.gd`) composed onto `player.tscn`: movement + stats + slots + hurtbox + post-hit invulnerability (`POST_HIT_INVULN = 0.25`) + block (`block_controller.gd`, base 50%, capped at `BLOCK_CAP = 0.75`) + death/respawn.
+- **Attack data** (`data/attacks/*.tres`, 5): `a_sword_slash`, `a_heavy_smash` (melee), `a_fireball`, `a_arcane_nova` (projectile/AoE), `a_mana_flood` (spell); physical attacks have 0 mana cost, spells > 0. Validated at boot by `content_validator.gd`.
+- **Dummy target** (`scripts/combat/dummy_actor.gd` + `dummy.tscn`): group `dummy`, `defense_override` export, `take_hit(result, direction, attack)`, `kill()`/`respawn()`, health label.
+- **Feel Lab** (`scenes/levels/combat_feel_lab.tscn` + `scripts/world/combat_feel_lab.gd`): player + 3 dummies (DEF 0/25/100), attack-definition cycling per slot (Q/E slot 1, Z/C slot 2 via raw keycodes since no Q/E/Z/C input actions exist), R resets dummies, HUD with HP/MP/level/XP + slot cooldowns + cast feedback + help; death auto-respawn.
+- **DebugTools** (`scripts/core/debug_tools.gd`): F1 +100 XP, F2 kill dummies, F3 respawn dummies, F5 save / F9 load progression via `SaveService` (key `progression`).
+- **Tests**: `tests/unit/test_combat.gd` (18 tests: stat engine, damage formula chain, block cap, crit-after-block, min-damage floor, mana gating, slot rules, level-up growth/restore, attack data validity) + existing `test_content_validator.gd` (3 tests). **GUT total: 21/21 passed, 98 asserts.**
+- GUT notes: never pass `-d` (wedges); `autofree("Name")` returns untyped Node — use `X.new()` + `add_child_autofree()`; nodes resolved by name in `_ready` (e.g. AttackSlots' `PlayerStats` sibling) need `name` set before `add_child`; avoid parallel edits to one file (corrupted a file once, repaired).
+- Headless verification: boot OK, `core_selftest.gd` PASSED, Feel Lab scene smoke-run (`--quit-after 120`) clean, web export rebuilt (single-threaded preset, addons/tests excluded).
+
+M2 web playtest fixes (2026-12-31):
+
+- **Bug: all attacks whiffed.** `hurtbox.gd` shipped without any `CollisionShape2D`, and an Area2D with no shape detects nothing - hitboxes/projectiles silently overlapped nothing. Fixed: `Hurtbox` auto-creates a body-sized shape (`body_size` export, default 20x40, centered at y = -size/2) in `_ready` if none exists.
+- **Bug: melee never scanned.** `hitbox.gd::_process` match statement lacked a `Phase.STARTUP` arm, so `_enter_active()` was never called for attacks with `startup > 0` - only projectiles (which use `area_entered`) landed hits. Fixed: STARTUP now transitions to ACTIVE when the windup elapses.
+- Added an `is_instance_valid(_attacker)` guard in `Hitbox._scan_for_hits` (attacker can be freed mid-swing during test teardown / scene changes).
+- **Web build never reached the game**: `boot.gd` stopped after M0 validation. Added `DEV_ROUTE_TO_FEEL_LAB := true` const - boot now routes straight to the Feel Lab via `call_deferred` (scene swap inside `_ready` errors with "parent is busy adding/removing children"). Flip to false when real main-menu routing lands.
+- **Web server**: `tools/webserver.ps1` (PowerShell HttpListener static server, port 8765, serves `export/web`). HEAD requests skip the body write (writing a body to HEAD returned 500). Required for wasm - `file://` won't work; Godot editor F5 is the alternative.
+- **New regression tests** (`test_combat.gd`, now 20 tests in file): `test_melee_hitbox_actually_damages_dummy` and `test_fireball_actually_damages_dummy` - instantiate the real player + dummy scenes, execute the real attack, await physics frames, assert dummy health dropped. **GUT total: 23/23 passed, 102 asserts, 0 warnings.**
+- User playtested the rebuilt web export: "now it works perfectly". M2 open items cleared except commit+push approval.
+- One GUT warning remains ("3 unfreed children" in `test_combat.gd`) — cosmetic; nodes are freed with their host on autofree.
 
 ---
 

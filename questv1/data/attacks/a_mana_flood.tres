@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="AttackDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/items/attack_definition.gd" id="1_ad"]
+
+[resource]
+script = ExtResource("1_ad")
+id = "mana_flood"
+display_name = "Mana Flood (unaffordable demo)"
+category = 1
+effect_type = 1
+base_damage = 60
+cooldown = 1.5
+mana_cost = 999
+startup = 0.1
+active = 0.1
+recovery = 0.2
+projectile_speed = 220.0
+projectile_lifetime = 1.2
+knockback_x = 120.0
+knockback_y = -70.0
+hitstun_duration = 0.2
+blockable = true
+multi_hit = 1
