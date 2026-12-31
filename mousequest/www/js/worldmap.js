@@ -21,7 +21,7 @@ export const WORLD = {
     '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~',
     '~~...r...................~~...T............~',
     '~~.mmmmmmmmmmmmmmmmmmm...~~................~',
-    '~..mmmmmmmmmmmmmmmmmmm...~~................~',
+    '~..mmmmmmmmmmmmmmmmmmm...~~.....g.4........~',
     '~..mmmmmmmmmmmmmmmmmmm...~~......TTTTT.....~',
     '~....mmmmmmmmm2mmmmmm.f..~~................~',
     '~.............,.......f..~~...f............~',
@@ -48,17 +48,19 @@ export const WORLD = {
     '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~',
   ],
   // entrance character -> level id (a file in js/levels/), and how it looks
-  // ('door', 'cave' or 'stairs')
+  // ('door', 'cave', 'stairs' or 'tree')
   entrances: {
     1: { level: 'meadow', look: 'door' },
     2: { level: 'cave', look: 'cave' },
     3: { level: 'hilltops', look: 'stairs' },
+    4: { level: 'bigtree', look: 'tree' },
   },
   signs: {
     a: ['WELCOME HOME, LITTLE MOUSE!', 'THE MEADOW GATE IS JUST EAST.', 'BEWARE OF BEETLES. SPIN YOUR EARS!'],
     b: ['MEADOW GATE', 'A SHORT WALK THROUGH THE GRASS.'],
     c: ['NORTH: CAVE OF ECHOES', 'EAST: BRIDGE TO THE OLD TOWER', 'SOUTH-EAST: THE HILLTOP WOODS'],
     d: ['THE HILLTOP STAIRS HIDE', 'SOMEWHERE IN THESE WOODS...'],
+    g: ['THE BIG TREE', 'THE OLDEST TREE IN THE FOREST.', 'SOMETHING SNIFFS AROUND ITS ROOTS...'],
     e: ['THE OLD TOWER', 'ITS DOOR IS SEALED BY MAGIC.', 'COME BACK LATER...'],
   },
   // characters you can talk to; `quest` is a key of QUESTS in quests.js
@@ -273,6 +275,23 @@ function drawTile(px, ctx, rows, tx, ty, variant, sprites) {
         px(X + x0, Y + y, N.rock, x1 - x0 + 1, 3);
         px(X + x0, Y + y, N.snow, x1 - x0 + 1, 1);
       }
+    } else if (look === 'tree') {
+      // a great trunk with a leafy crown and a glowing hollow at its roots
+      px(X + 4, Y + 5, N.outline, 8, 11);
+      px(X + 5, Y + 5, N.wood, 6, 11);
+      px(X + 5, Y + 5, N.woodLight, 1, 11);
+      px(X + 3, Y + 14, N.wood, 2, 2);
+      px(X + 11, Y + 14, N.wood, 2, 2);
+      for (let y = 0; y < 9; y++) {
+        for (let x = 0; x < 16; x++) {
+          const d2 = ((x - 7.5) / 8) ** 2 + ((y - 4) / 4.6) ** 2;
+          if (d2 > 1) continue;
+          px(X + x, Y + y, d2 > 0.7 ? N.treeDark : N.tree);
+        }
+      }
+      px(X + 6, Y + 11, '#000000', 4, 5);
+      px(X + 7, Y + 10, '#000000', 2, 1);
+      px(X + 9, Y + 13, N.lamp, 1, 1);
     } else {
       // mossy mound with an arched wooden door
       for (let y = 0; y < 16; y++) {

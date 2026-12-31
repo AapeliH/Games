@@ -16,6 +16,14 @@ export const THEMES = {
     moss: '#3e7040', mossLight: '#68a050', mossDark: '#24482c',
     wood: '#5a3a28', woodDark: '#34200f', woodLight: '#7e5636', iron: '#545a6e', ironLight: '#9098b0',
   },
+  // inside the big tree: bark instead of stone, leaves instead of moss
+  tree: {
+    outline: '#0a0806', bark: true,
+    rock: '#3a2a1e', rockDark: '#24180f', rockLight: '#4e3826', rockHi: '#64482e',
+    stone: '#3a2a1e', stoneDark: '#24180f', stoneLight: '#4e3826', stoneHi: '#64482e',
+    moss: '#2e6a3a', mossLight: '#4e9a48', mossDark: '#1a4026',
+    wood: '#5a3a22', woodDark: '#2e1c0e', woodLight: '#7e5632', iron: '#5a4a3a', ironLight: '#a08868',
+  },
   cave: {
     outline: '#08060f',
     rock: '#2a2034', rockDark: '#1a1424', rockLight: '#382c48', rockHi: '#463a5a',
@@ -79,15 +87,33 @@ function drawStoneRow(px, T, y0, h, offset, seed) {
   }
 }
 
+// Bark: vertical wood grain with knots (the inside of the big tree)
+function drawBark(px, T, seed) {
+  px(0, 0, T.rock, 16, 16);
+  const r = rng(seed);
+  for (let x = 0; x < 16; x += 3) {
+    const wob = Math.floor(r() * 3);
+    px(x, 0, T.rockDark, 1, 16);
+    px(x + 1, wob, T.rockLight, 1, 5 + wob);
+    if (r() < 0.4) px(x + 1, 9 + wob, T.rockHi, 1, 3);
+  }
+  if (r() < 0.6) {
+    const kx = 3 + Math.floor(r() * 8), ky = 3 + Math.floor(r() * 8);
+    px(kx, ky, T.rockDark, 4, 3); // knot
+    px(kx + 1, ky + 1, T.outline, 2, 1);
+  }
+}
+
 export function buildTileset(themeName) {
   const T = THEMES[themeName] || THEMES.overworld;
+  const fill = T.bark ? drawBark : drawRock;
 
-  const ground = tile((px) => drawRock(px, T, 7));
+  const ground = tile((px) => fill(px, T, 7));
 
   // Top of a platform: cut stone cap with moss growing over it, rock below
   const groundTop = tile((px) => {
-    drawRock(px, T, 11);
-    drawStoneRow(px, T, 2, 7, 4, 3);
+    fill(px, T, 11);
+    if (!T.bark) drawStoneRow(px, T, 2, 7, 4, 3);
     // moss blanket on top, with strands drooping over the stone
     px(0, 0, T.outline, 16, 1);
     px(0, 1, T.mossLight, 16, 1);
@@ -103,7 +129,7 @@ export function buildTileset(themeName) {
 
   // Underside of a ceiling / overhang: rock with hanging moss and roots
   const groundUnder = tile((px) => {
-    drawRock(px, T, 19);
+    fill(px, T, 19);
     px(0, 15, T.outline, 16, 1);
     for (const [x, len] of [[2, 3], [6, 1], [9, 4], [13, 2]]) {
       px(x, 13, T.mossDark, 1, 2);
@@ -134,8 +160,21 @@ export function buildTileset(themeName) {
     drawStoneRow(px, T, 8, 8, 4, 9);
   });
 
-  // One-way platform ('='): wooden planks on a beam with iron brackets
-  const plat = tile((px) => {
+  // One-way platform ('='): planks on brackets, or a leafy branch in the tree
+  const plat = T.bark ? tile((px) => {
+    px(0, 1, T.outline, 16, 6);
+    px(0, 2, T.wood, 16, 4);
+    px(0, 2, T.woodLight, 16, 1);
+    px(0, 5, T.woodDark, 16, 1);
+    for (const x of [2, 9, 13]) px(x, 3, T.woodDark, 2, 1); // bark lines
+    // leaves along the top
+    for (const [x, c] of [[0, T.mossLight], [3, T.moss], [6, T.mossLight], [10, T.moss], [13, T.mossLight]]) {
+      px(x, 0, T.outline, 4, 2);
+      px(x + 1, 0, c, 2, 1);
+    }
+    px(5, 7, T.mossDark, 2, 2); // a hanging leaf
+    px(12, 7, T.mossDark, 1, 3);
+  }) : tile((px) => {
     px(0, 0, T.outline, 16, 7);
     px(0, 1, T.woodLight, 16, 1);
     px(0, 2, T.wood, 16, 3);
@@ -151,8 +190,33 @@ export function buildTileset(themeName) {
     px(12, 7, T.iron, 1, 2);
   });
 
-  // Iron spikes with a rusty base
-  const spike = tile((px) => {
+  // Ladder ('H'): two rails and rungs (rope and sticks in the tree)
+  const ladder = tile((px) => {
+    const rail = T.bark ? '#8a7048' : T.woodLight;
+    px(2, 0, T.outline, 3, 16);
+    px(11, 0, T.outline, 3, 16);
+    px(3, 0, rail, 1, 16);
+    px(12, 0, rail, 1, 16);
+    for (const y of [2, 7, 12]) {
+      px(2, y, T.outline, 12, 3);
+      px(3, y + 1, T.wood, 10, 1);
+    }
+  });
+
+  // Iron spikes with a rusty base (thorns in the tree)
+  const spike = T.bark ? tile((px) => {
+    px(0, 13, T.outline, 16, 3);
+    px(0, 14, T.mossDark, 16, 1);
+    for (const [cx, tall, lean] of [[3, 8, -1], [8, 10, 0], [13, 7, 1]]) {
+      for (let i = 0; i < tall; i++) {
+        const x = cx + Math.round((lean * i) / 3);
+        const w = Math.max(1, Math.round((tall - i) / 3));
+        px(x - w, 13 - i, T.outline, w * 2 + 1, 1);
+        if (w > 1) px(x - w + 1, 13 - i, i < 2 ? T.mossDark : '#6a4a2a', w * 2 - 1, 1);
+      }
+      px(cx + lean * 2, 13 - tall, '#d8c8a0', 1, 1);
+    }
+  }) : tile((px) => {
     px(0, 13, T.outline, 16, 3);
     px(0, 14, T.woodDark, 16, 1);
     for (const cx of [3, 8, 13]) {
@@ -192,7 +256,7 @@ export function buildTileset(themeName) {
     px(0, 31, T.outline, 16, 1);
   }, 16, 32);
 
-  return { ground, groundTop, groundUnder, brick, stone, plat, spike, door, edge: T.outline, decor: buildDecor(T) };
+  return { ground, groundTop, groundUnder, brick, stone, plat, ladder, spike, door, edge: T.outline, decor: buildDecor(T) };
 }
 
 // ------------------------------------------------------------------ decorations

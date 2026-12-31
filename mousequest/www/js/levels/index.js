@@ -8,8 +8,9 @@
 import meadow from './meadow.js';
 import cave from './cave.js';
 import hilltops from './hilltops.js';
+import bigtree from './bigtree.js';
 
-export const LEVELS = [meadow, cave, hilltops];
+export const LEVELS = [meadow, cave, hilltops, bigtree];
 
 export const LEVELS_BY_ID = {};
 for (const def of LEVELS) {

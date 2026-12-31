@@ -1,7 +1,7 @@
 // Base class for anything that moves: axis-separated AABB vs. tile collision.
 
 import { TILE } from './config.js';
-import { SOLID, ONE_WAY } from './level.js';
+import { SOLID } from './level.js';
 
 export const overlap = (a, b) =>
   a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -19,6 +19,7 @@ export class Entity {
     this.headTile = null; // {tx, ty} of the block hit from below (set by move)
     this.facing = 1;
     this.dead = false;
+    this.dropThrough = false; // true: fall through one-way platforms (climbing down a ladder)
   }
 
   get cx() { return this.x + this.w / 2; }
@@ -66,7 +67,8 @@ export class Entity {
       const ty = Math.floor((this.y + this.h - 0.01) / TILE);
       for (let tx = left; tx <= right; tx++) {
         const c = level.get(tx, ty);
-        if (SOLID.has(c) || (ONE_WAY.has(c) && prevBottom <= ty * TILE + 0.01)) {
+        const oneWay = !this.dropThrough && level.isOneWay(tx, ty) && prevBottom <= ty * TILE + 0.01;
+        if (SOLID.has(c) || oneWay) {
           this.y = ty * TILE - this.h;
           this.vy = 0;
           this.onGround = true;

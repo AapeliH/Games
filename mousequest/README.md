@@ -14,6 +14,7 @@ Android app with [Capacitor](https://capacitorjs.com/).
 | Action | Keyboard | Touch | Gamepad |
 | --- | --- | --- | --- |
 | Move | Arrow keys | D-pad | D-pad / left stick |
+| Climb a ladder (H jumps off) | `Up` / `Down` | D-pad | D-pad / left stick |
 | Jump (hold = higher) | `H` | JUMP | A |
 | Attack: ear spin (unarmed) / weapon stab | `N` | HIT | X |
 | Downthrust (with a weapon) | `Down` while in the air | D-pad down | Down |
@@ -86,6 +87,25 @@ finish the wizard's quest.
 The first time you beat him he drops a **purple flask** and a mana potion. Drink
 the flask from the backpack (`H`) to raise your maximum mana by 10 for good.
 
+### Level 4: The Big Tree
+
+Deep in the forest stands the biggest tree you have ever seen, and the mouse
+climbs it. This level goes **up** instead of sideways, Donkey Kong style: hop
+from branch to branch (you can jump up through a branch from below, and stand on
+it), climb **ladders** where a gap is too tall to jump (`Up` / `Down`, `H` to
+jump off), and land on the pink **jump pads** for a bounce of about 8 tiles.
+**Red ants** patrol the branches and turn around at the ends.
+
+Grubsnout is back, and hungry. Soon after you start he comes **climbing up the
+trunk** after you. A `!` at the bottom of the screen shows where he is, and it
+turns red when he is close. He keeps climbing a little faster as time passes, and
+flicks his tongue up at you if you stay within reach. If he catches you, or you
+fall below him, you lose a life. Keep climbing!
+
+At the top, the ladder hole closes behind you and Grubsnout leaps up for the
+final fight: **GRUBSNOUT RETURNS** (120 health, the same moves as in level 3).
+Beat him and the exit **door appears**.
+
 Slain enemies randomly drop cheese, hearts, and health or mana potions (tables in
 `js/loot.js`). Drops vanish after about 8 seconds. 100 cheese = extra life.
 
@@ -122,7 +142,8 @@ The levels use a dark, moody ruins style: mossy cut stone on rough rock, wooden
 crates and planks, iron spikes, purple banners, glowing teal windows and warm
 lanterns. Outdoor levels (theme `overworld`) are ruins at night with a moon,
 castle towers and an old mill with a water wheel; the cave (theme `cave`) is the
-inside of the mill. All art is drawn in code (`tiles.js`, `background.js`), so the
+inside of the mill; the big tree (theme `tree`) has bark walls, leafy branches,
+thorns, glowing hollows and a firefly forest behind it. All art is drawn in code (`tiles.js`, `background.js`), so the
 palettes at the top of those files restyle everything. Ferns, crystals, mushrooms
 and pebbles appear on top of the ground automatically (`decorAt` in `tiles.js`).
 The overworld map is night-time too: dark grass, worn stone paths, glowing
@@ -133,8 +154,8 @@ wizard and every level entrance (palette `N` at the top of `worldmap.js`).
 
 After the title screen you start outside your mouse hole in an open world, seen
 from above. Walk freely with the arrow keys (diagonals work), explore, and find
-the level entrances: a door in a grassy mound, a cave in the mountains, and stairs
-hidden in the hilltop woods. Stand on an entrance and press `H` (or `Enter`) to
+the level entrances: a door in a grassy mound, a cave in the mountains, stairs
+hidden in the hilltop woods, and the big tree past the bridge, in the north-east. Stand on an entrance and press `H` (or `Enter`) to
 play it. Every level can be entered at any time, and cleared ones get a floating
 cheese and can be replayed. Press `H` facing a sign or landmark to read it.
 
@@ -169,9 +190,9 @@ mousequest/
 │       ├── config.js      physics + player tuning values
 │       ├── game.js        state machine, collisions between things, HUD, rendering
 │       ├── player.js      the mouse: movement, jump, ear spin, stab, downthrust
-│       ├── entities.js    enemies (Beetle, Bat) with health + damage, pickups, exit door
+│       ├── entities.js    enemies (Beetle, Bat, Ant) with health + damage, pickups, jump pads, exit door
 │       ├── boss.js        Old Snapper, the turtle boss: art, attack pattern
-│       ├── anteater.js    Grubsnout, the anteater boss: art, tongue and shockwaves
+│       ├── anteater.js    Grubsnout, the anteater boss: art, tongue, shockwaves, level 4 climb chase
 │       ├── loot.js        what enemies drop, with weights  ← tune drops here
 │       ├── items.js       weapons (damage, reach) and backpack items  ← tune damage here
 │       ├── spells.js      spells: mana cost, damage, HUD icon, projectile
@@ -184,9 +205,9 @@ mousequest/
 │       ├── levels/        one file per level  ← build levels here
 │       │   ├── index.js       registry: which level files exist
 │       │   ├── pieces.js      optional shared 20x12 chunks + tile legend
-│       │   └── meadow.js, cave.js, hilltops.js
+│       │   └── meadow.js, cave.js, hilltops.js, bigtree.js
 │       ├── gfx.js         pixel-art sprites as text + bitmap font  ← redraw here
-│       ├── tiles.js       tile art per theme (overworld, cave) + ground decorations
+│       ├── tiles.js       tile art per theme (overworld, cave, tree) + ground decorations
 │       ├── background.js  parallax backgrounds: night ruins outside, old mill inside
 │       ├── input.js       keyboard + gamepad → named actions, button names for prompts
 │       ├── touch.js       on-screen controls
@@ -202,6 +223,12 @@ mousequest/
      a unique `id`, a `name`, a `theme` and its map. A map is a list of 20×12 text
      chunks placed left to right: write your own in the file, import shared ones from
      `pieces.js`, or both. It needs a `P` (start) and a `D` (exit door).
+     For a tall, climbing level give `rows` instead of `chunks`: one string per
+     tile row, top to bottom (see `bigtree.js`). A level narrower than the screen
+     is centred, with solid walls drawn outside it. Ladders are `H` (the top rung
+     goes in the floor row and works as a one-way floor), jump pads `J`, ants `a`.
+     `chase: { arenaTop, floorRow }` turns on the anteater chase and the hidden
+     door that appears after the boss (see the top of `bigtree.js`).
   2. Import it in `js/levels/index.js` and add it to `LEVELS`.
   3. On the overworld (`worldmap.js`), put a free entrance digit in the terrain and
      add it to `entrances` with `level: '<id>'`.

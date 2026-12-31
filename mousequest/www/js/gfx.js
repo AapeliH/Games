@@ -52,8 +52,8 @@ export function flipH(src) {
 }
 
 // returns { r: facing right, l: facing left }
-const pair = (rows) => {
-  const r = makeSprite(rows);
+const pair = (rows, pal = PAL) => {
+  const r = makeSprite(rows, pal);
   return { r, l: flipH(r) };
 };
 
@@ -224,6 +224,21 @@ const BEETLE_TOP = [
 const BEETLE_1 = [...BEETLE_TOP, '...k..k..k..k...', '..k..k..k..k....'];
 const BEETLE_2 = [...BEETLE_TOP, '...k..k..k..k...', '....k..k..k..k..'];
 
+// red forest ant, facing right (16x8)
+const ANT_TOP = [
+  '...........l..l.',
+  '............ll..',
+  '..kkkk..kkk.kkk.',
+  '.kaAAak.kAakkAwk',
+  '.kaaAakkkaakkaak',
+  '.kaaaak.kkk.kkk.',
+  '..kkkk..........',
+];
+// bright red body and amber legs so the ants read against the dark bark
+const ANT_PAL = { k: '#3a0c08', a: '#d83820', A: '#ff8a5a', w: '#ffffff', l: '#f0a050' };
+const ANT_1 = [...ANT_TOP, '...l..l.l.l..l..', '..l..l...l..l...'];
+const ANT_2 = [...ANT_TOP, '..l..l..l..l.l..', '...l..l.l.l..l..'];
+
 const BAT_UP = [
   'k.............k.',
   'kk...........kk.',
@@ -282,6 +297,8 @@ export function buildSprites() {
     potionBlue: makeSprite(POTION, { ...PAL, n: '#a06030', x: '#4890ff', X: '#1c3c98' }),
     beetle1: pair(BEETLE_1),
     beetle2: pair(BEETLE_2),
+    ant1: pair(ANT_1, ANT_PAL),
+    ant2: pair(ANT_2, ANT_PAL),
     batUp: pair(BAT_UP),
     batDown: pair(BAT_DOWN),
     cheese: makeSprite(CHEESE),

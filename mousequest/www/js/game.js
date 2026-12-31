@@ -7,11 +7,11 @@ import { Level, HAZARD } from './level.js';
 import { LEVELS, getLevel } from './levels/index.js';
 import { overlap } from './entity.js';
 import { Player } from './player.js';
-import { Beetle, Bat, Cheese, HeartItem, NeedlePickup, ItemPickup, SqueakWave, Door } from './entities.js';
+import { Beetle, Bat, Ant, JumpPad, Cheese, HeartItem, NeedlePickup, ItemPickup, SqueakWave, Door } from './entities.js';
 import { ITEMS, WEAPONS } from './items.js';
 import { SPELLS } from './spells.js';
 import { TurtleBoss, buildTurtleSprites } from './boss.js';
-import { AnteaterBoss, buildAnteaterSprites } from './anteater.js';
+import { AnteaterBoss, ClimbingAnteater, buildAnteaterSprites } from './anteater.js';
 import { Inventory } from './inventory.js';
 import { drawOrbs, drawBelt, drawBag, drawBossBar, drawSpell, beltSlotAt, bagCellAt, spellBoxAt } from './ui.js';
 import { rollLoot } from './loot.js';
@@ -117,6 +117,8 @@ export class Game {
     this.bumps = new Map();
     this.door = null;
     this.boss = null;
+    this.props = [];   // jump pads and other things that act on the mouse
+    this.chase = null; // level 4: the anteater climbing after you
     let start = { x: 2, y: 9 };
     for (const s of this.level.spawns) {
       if (s.type === 'P') start = s;
@@ -128,6 +130,8 @@ export class Game {
     this.player.maxMana += this.bonusMana;
     this.player.mana = this.player.maxMana;
     if (this.door && this.enemies.some((e) => e.boss)) this.door.locked = true; // beat the boss first
+    if (this.door && this.level.def.chase) this.door.hidden = true;               // appears after the fight
+    if (this.level.def.chase) this.startChase(this.level.def.chase);
     this.cam = { x: 0, y: 0 };
     this.updateCamera(true);
     this.stateTimer = 0;
@@ -150,6 +154,8 @@ export class Game {
       case 'q': this.items.push(new ItemPickup('manaPotion', tx, ty)); break;
       case 'T': this.enemies.push(new TurtleBoss(tx, ty)); break;
       case 'A': this.enemies.push(new AnteaterBoss(tx, ty)); break;
+      case 'a': this.enemies.push(new Ant(tx, ty)); break;
+      case 'J': this.props.push(new JumpPad(tx, ty)); break;
       case 'D': this.door = new Door(tx, ty); break;
     }
   }
@@ -247,6 +253,72 @@ export class Game {
     sfx.roar();
   }
 
+  // ---- the chase (levels with `chase` in their definition, e.g. the big tree)
+  //   intro  -> a moment to get going; the anteater appears below
+  //   chase  -> it climbs after you; if it reaches you, you are caught
+  //   arrive -> you reached the arena at the top: it climbs up after you
+  //   boss   -> the fight; the camera stays on the arena
+
+  startChase(def) {
+    const p = this.player;
+    this.chase = {
+      def,
+      phase: 'intro',
+      t: 0,
+      arenaTop: def.arenaTop * TILE,
+      floorY: def.floorRow * TILE,
+      climber: new ClimbingAnteater(p.cx, p.y + 120),
+    };
+    this.showBanner([this.level.name, 'CLIMB! GRUBSNOUT IS COMING!'], 170);
+  }
+
+  updateChase() {
+    const ch = this.chase;
+    if (!ch) return;
+    const p = this.player;
+    ch.t++;
+    const c = ch.climber;
+    if (ch.phase === 'intro') {
+      c.update(this, false);
+      if (ch.t === 60) sfx.roar();
+      if (ch.t > 150) ch.phase = 'chase';
+    } else if (ch.phase === 'chase') {
+      c.update(this, true);
+      if (this.state === 'play' && (overlap(p, c.catchBox()) || p.y > c.y + 12)) {
+        this.say('CAUGHT!');
+        return this.killPlayer();
+      }
+      // made it to the top: standing on the arena floor
+      if (p.onGround && p.y + p.h <= ch.floorY + 1) {
+        ch.phase = 'arrive';
+        ch.t = 0;
+        // the way down is closed: ladder tops in the floor become branches
+        const row = ch.def.floorRow;
+        for (let tx = 0; tx < this.level.w; tx++) if (this.level.isLadder(tx, row)) this.level.set(tx, row, '=');
+      }
+    } else if (ch.phase === 'arrive') {
+      // it hurries up to the arena, then leaps onto the floor
+      c.y -= 3;
+      c.x += Math.sign(this.level.pixelW / 2 - c.cx) * Math.min(2, Math.abs(this.level.pixelW / 2 - c.cx));
+      if (c.y < ch.floorY + 20) {
+        const side = p.cx < this.level.pixelW / 2 ? 1 : -1; // land on the far side from the mouse
+        const tx = Math.floor((this.level.pixelW / 2 + side * 6 * TILE) / TILE);
+        const boss = new AnteaterBoss(tx, ch.def.floorRow - 1, { id: 'grubsnout-tree', name: 'GRUBSNOUT RETURNS', hp: 120, drops: [] });
+        boss.y = ch.floorY + 8; // start below the floor and leap up through it
+        boss.vy = -7.5;
+        boss.awake = true;
+        this.enemies.push(boss);
+        ch.phase = 'boss';
+        ch.climber = null;
+        sfx.roar();
+      }
+    }
+    if (c && ch.climber) {
+      const box = c.attackBox();
+      if (box && overlap(p, box)) this.hurtPlayer(box.x + box.w / 2, box.damage);
+    }
+  }
+
   showToast(text, t = 150) {
     this.toast = { text, t };
   }
@@ -255,7 +327,13 @@ export class Game {
     this.defeatedBosses.add(boss.id);
     for (let i = 0; i < 4; i++) this.poof(boss.cx + (i - 1.5) * 8, boss.cy - (i % 2) * 8);
     if (this.door) this.door.locked = false;
-    this.showBanner([`${boss.name} IS DEFEATED!`, 'THE WAY OUT IS OPEN'], 240);
+    if (this.door && this.door.hidden) {
+      this.door.hidden = false;
+      for (let i = 0; i < 3; i++) this.poof(this.door.x + 4, this.door.y + 6 + i * 8);
+      this.showBanner([`${boss.name} IS DEFEATED!`, 'A DOOR APPEARS!'], 240);
+    } else {
+      this.showBanner([`${boss.name} IS DEFEATED!`, 'THE WAY OUT IS OPEN'], 240);
+    }
     sfx.bossDown();
     this.input.rumble(0.8, 400);
   }
@@ -483,8 +561,13 @@ export class Game {
 
   updateCamera(snap = false) {
     const p = this.player;
-    const tx = Math.max(0, Math.min(this.level.pixelW - this.viewW, p.cx - this.viewW / 2 + p.facing * 24));
-    const ty = Math.max(0, Math.min(this.level.pixelH - this.viewH, p.cy - this.viewH / 2));
+    const L = this.level;
+    // narrower than the screen: centre it; otherwise follow the mouse
+    const tx = L.pixelW <= this.viewW ? (L.pixelW - this.viewW) / 2 : Math.max(0, Math.min(L.pixelW - this.viewW, p.cx - this.viewW / 2 + p.facing * 24));
+    // tall levels show more of what is above (you are climbing up)
+    const bias = L.def.rows ? this.viewH * 0.12 : 0;
+    let ty = Math.max(0, Math.min(L.pixelH - this.viewH, p.cy - this.viewH / 2 - bias));
+    if (this.chase && (this.chase.phase === 'arrive' || this.chase.phase === 'boss')) ty = this.chase.arenaTop; // fight on one screen
     if (snap) {
       this.cam.x = tx;
       this.cam.y = ty;
@@ -657,9 +740,12 @@ export class Game {
       it.update(this);
       if (!it.dead && overlap(p, it)) it.collect(this);
     }
+    for (const pr of this.props) pr.update(this);
+    this.updateChase();
 
-    if (this.door && this.door.locked && overlap(p, this.door) && this.frame % 90 === 0) this.say('LOCKED');
-    if (this.door && !this.door.locked && this.state === 'play' && overlap(p, this.door)) {
+    const door = this.door && !this.door.hidden ? this.door : null;
+    if (door && door.locked && overlap(p, door) && this.frame % 90 === 0) this.say('LOCKED');
+    if (door && !door.locked && this.state === 'play' && overlap(p, door)) {
       this.state = 'clear';
       this.stateTimer = 0;
       p.vx = 0;
@@ -707,9 +793,11 @@ export class Game {
     drawBackground(ctx, this.bg, this.cam, this.viewW, this.viewH);
     this.drawTiles();
 
-    if (this.door) this.door.draw(ctx, this);
+    if (this.door && !this.door.hidden) this.door.draw(ctx, this);
+    for (const pr of this.props) pr.draw(ctx, this);
     for (const it of this.items) it.draw(ctx, this);
     for (const e of this.enemies) e.draw(ctx, this);
+    if (this.chase && this.chase.climber) this.chase.climber.draw(ctx, this);
     for (const pr of this.projectiles) pr.draw(ctx, this);
     if (this.state !== 'title') this.player.draw(ctx, this, this.state === 'dying' ? 'jump' : null);
 
@@ -754,13 +842,14 @@ export class Game {
     const ctx = this.ctx;
     const ts = this.tileset;
     const L = this.level;
-    const x0 = Math.max(0, Math.floor(this.cam.x / TILE));
-    const x1 = Math.min(L.w - 1, Math.floor((this.cam.x + this.viewW) / TILE));
+    // (outside a level that is narrower than the screen, draw solid wall)
+    const x0 = Math.floor(this.cam.x / TILE);
+    const x1 = Math.floor((this.cam.x + this.viewW) / TILE);
     const y0 = Math.max(0, Math.floor(this.cam.y / TILE));
     const y1 = Math.min(L.h - 1, Math.floor((this.cam.y + this.viewH) / TILE));
     for (let ty = y0; ty <= y1; ty++) {
       for (let tx = x0; tx <= x1; tx++) {
-        const c = L.tiles[ty][tx];
+        const c = tx < 0 || tx >= L.w ? '#' : L.tiles[ty][tx];
         let img = null;
         switch (c) {
           case '#':
@@ -771,6 +860,13 @@ export class Game {
           case 'B': img = ts.brick; break;
           case 'S': img = ts.stone; break;
           case '=': img = ts.plat; break;
+          case 'H':
+            // a ladder whose top sits in a row of platforms gets the platform behind it
+            if (L.isLadderTop(tx, ty) && (L.get(tx - 1, ty) === '=' || L.get(tx + 1, ty) === '=')) {
+              ctx.drawImage(ts.plat, Math.round(tx * TILE - this.cam.x), Math.round(ty * TILE - this.cam.y));
+            }
+            img = ts.ladder;
+            break;
           case '^': img = ts.spike; break;
         }
         if (!img) continue;

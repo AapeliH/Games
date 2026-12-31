@@ -11,6 +11,13 @@ export const LOOT_TABLES = {
     ['manaPotion', 8],
     [null, 35],
   ],
+  ant: [
+    ['cheese', 40],
+    ['heart', 12],
+    ['healthPotion', 8],
+    ['manaPotion', 8],
+    [null, 32],
+  ],
   bat: [
     ['cheese', 35],
     ['heart', 10],
