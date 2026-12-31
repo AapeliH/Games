@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="RarityConfig" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/balance/rarity_config.gd" id="1_rc"]
+
+[resource]
+script = ExtResource("1_rc")
+item_chance_regular_enemy = 0.25
+item_chance_chest = 1.0
+magic_chance_regular_enemy = 0.2
+magic_chance_chest = 0.4
+magic_affix_min = 1
+magic_affix_max = 3
+affix_count_weights = PackedInt32Array(50, 35, 15)

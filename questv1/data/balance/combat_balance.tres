@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="CombatBalance" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/balance/combat_balance.gd" id="1_cb"]
+
+[resource]
+script = ExtResource("1_cb")
+defense_k = 100.0
+min_damage = 1
+block_cap = 0.75
+block_move_speed_multiplier = 0.4
+post_hit_invuln = 0.25
+mana_regen_per_sec = 2.0
+mana_regen_delay = 3.0
+level_xp_base = 100
+level_health_gain = 10
+level_mana_gain = 5
+level_attack_gain = 0.01
+level_cap = 10

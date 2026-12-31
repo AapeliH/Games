@@ -1,0 +1,133 @@
+[gd_scene format=3 uid="uid://bgxxq143ahloh"]
+
+[ext_resource type="Script" uid="uid://bcjktk484qons" path="res://scripts/world/sandbox_level.gd" id="1_lvl"]
+[ext_resource type="PackedScene" path="res://scenes/actors/player/player.tscn" id="2_plr"]
+[ext_resource type="Script" uid="uid://c1167sx135uto" path="res://scripts/world/follow_camera.gd" id="3_cam"]
+[ext_resource type="Script" uid="uid://buxn6tyganfan" path="res://scripts/world/checkpoint.gd" id="4_ckpt"]
+[ext_resource type="Script" uid="uid://cmfdwnwo7tw3x" path="res://scripts/world/hazard.gd" id="5_hz"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_ground_a"]
+size = Vector2(560, 40)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_pit"]
+size = Vector2(80, 60)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_ground_b"]
+size = Vector2(760, 40)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_ckpt"]
+size = Vector2(24, 44)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_plat_small"]
+size = Vector2(100, 16)
+
+[node name="TestSandbox" type="Node2D" unique_id=1999898629 node_paths=PackedStringArray("spawn_point", "camera")]
+script = ExtResource("1_lvl")
+player_scene = ExtResource("2_plr")
+spawn_point = NodePath("SpawnPoint")
+camera = NodePath("Camera2D")
+
+[node name="SpawnPoint" type="Marker2D" parent="." unique_id=2098049651]
+position = Vector2(60, 318)
+
+[node name="Camera2D" type="Camera2D" parent="." unique_id=2052060490]
+position = Vector2(60, 260)
+script = ExtResource("3_cam")
+bounds = Rect2(0, -120, 1400, 520)
+
+[node name="GroundA" type="StaticBody2D" parent="." unique_id=1248100451]
+position = Vector2(280, 340)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="GroundA" unique_id=1408336614]
+shape = SubResource("RectangleShape2D_ground_a")
+
+[node name="Visual" type="ColorRect" parent="GroundA" unique_id=270452608]
+offset_left = -280.0
+offset_top = -20.0
+offset_right = 280.0
+offset_bottom = 20.0
+color = Color(0.32, 0.32, 0.38, 1)
+
+[node name="PitHazard" type="Area2D" parent="." unique_id=1484670225]
+position = Vector2(600, 380)
+collision_layer = 0
+script = ExtResource("5_hz")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="PitHazard" unique_id=2071628327]
+shape = SubResource("RectangleShape2D_pit")
+
+[node name="Visual" type="ColorRect" parent="PitHazard" unique_id=347370943]
+offset_left = -40.0
+offset_top = -30.0
+offset_right = 40.0
+offset_bottom = 30.0
+color = Color(0.6, 0.15, 0.15, 1)
+
+[node name="GroundB" type="StaticBody2D" parent="." unique_id=1368742508]
+position = Vector2(1020, 340)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="GroundB" unique_id=1116318456]
+shape = SubResource("RectangleShape2D_ground_b")
+
+[node name="Visual" type="ColorRect" parent="GroundB" unique_id=844938378]
+offset_left = -380.0
+offset_top = -20.0
+offset_right = 380.0
+offset_bottom = 20.0
+color = Color(0.32, 0.32, 0.38, 1)
+
+[node name="Checkpoint" type="Area2D" parent="." unique_id=612224909]
+position = Vector2(720, 298)
+collision_layer = 0
+script = ExtResource("4_ckpt")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Checkpoint" unique_id=1728359016]
+shape = SubResource("RectangleShape2D_ckpt")
+
+[node name="Visual" type="ColorRect" parent="Checkpoint" unique_id=1749834146]
+offset_left = -4.0
+offset_top = -22.0
+offset_right = 4.0
+offset_bottom = 22.0
+color = Color(0.2, 0.55, 0.85, 1)
+
+[node name="RespawnMarker" type="Marker2D" parent="Checkpoint" unique_id=914120302]
+
+[node name="PlatformStep" type="StaticBody2D" parent="." unique_id=543478258]
+position = Vector2(840, 296)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="PlatformStep" unique_id=853890980]
+shape = SubResource("RectangleShape2D_plat_small")
+
+[node name="Visual" type="ColorRect" parent="PlatformStep" unique_id=1794654367]
+offset_left = -50.0
+offset_top = -8.0
+offset_right = 50.0
+offset_bottom = 8.0
+color = Color(0.45, 0.45, 0.52, 1)
+
+[node name="PlatformHigh" type="StaticBody2D" parent="." unique_id=309771855]
+position = Vector2(980, 252)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="PlatformHigh" unique_id=647266615]
+shape = SubResource("RectangleShape2D_plat_small")
+
+[node name="Visual" type="ColorRect" parent="PlatformHigh" unique_id=696755017]
+offset_left = -50.0
+offset_top = -8.0
+offset_right = 50.0
+offset_bottom = 8.0
+color = Color(0.45, 0.45, 0.52, 1)
+
+[node name="PlatformFar" type="StaticBody2D" parent="." unique_id=1387964985]
+position = Vector2(1140, 300)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="PlatformFar" unique_id=687603702]
+shape = SubResource("RectangleShape2D_plat_small")
+
+[node name="Visual" type="ColorRect" parent="PlatformFar" unique_id=166031367]
+offset_left = -50.0
+offset_top = -8.0
+offset_right = 50.0
+offset_bottom = 8.0
+color = Color(0.45, 0.45, 0.52, 1)

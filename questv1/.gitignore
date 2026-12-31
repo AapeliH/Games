@@ -1,0 +1,27 @@
+# Godot 4+ specific
+.godot/
+/android/
+
+# Exported builds / binaries
+export/
+builds/
+*.pck
+*.exe
+*.x86_64
+*.dmg
+*.apk
+*.aab
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editor / IDE
+.vscode/
+.idea/
+*.swp
+
+# Logs & temp files
+*.log
+*.tmp

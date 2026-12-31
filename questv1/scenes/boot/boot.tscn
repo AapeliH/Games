@@ -1,0 +1,16 @@
+[gd_scene format=3 uid="uid://tvfmmnc1r200"]
+
+[ext_resource type="Script" uid="uid://36fx34q4oxik" path="res://scripts/core/boot.gd" id="1_boot"]
+
+[node name="Boot" type="Node2D" unique_id=324475059]
+script = ExtResource("1_boot")
+
+[node name="BootLabel" type="Label" parent="." unique_id=68373520]
+offset_left = 170.0
+offset_top = 160.0
+offset_right = 470.0
+offset_bottom = 200.0
+theme_override_font_sizes/font_size = 16
+text = "Questv1 - boot placeholder"
+horizontal_alignment = 1
+vertical_alignment = 1

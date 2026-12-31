@@ -1,0 +1,61 @@
+## M1 side-scroll movement component: run, jump, gravity, collision.
+## Jump feel: coyote time, jump buffering, variable jump height.
+## All tunables come from PlayerBalance (data/balance/player_balance.tres).
+class_name PlatformerController
+extends CharacterBody2D
+
+@export var balance: PlayerBalance = preload("res://data/balance/player_balance.tres")
+
+var _coyote_timer: float = 0.0
+var _buffer_timer: float = 0.0
+
+
+func _physics_process(delta: float) -> void:
+	_apply_gravity(delta)
+	_update_coyote(delta)
+	_update_jump_buffer(delta)
+	_handle_run()
+	_handle_jump()
+	move_and_slide()
+
+
+func _apply_gravity(delta: float) -> void:
+	if not is_on_floor():
+		velocity.y += balance.gravity * delta
+
+
+func _update_coyote(delta: float) -> void:
+	if is_on_floor():
+		_coyote_timer = balance.coyote_time
+	else:
+		_coyote_timer = maxf(_coyote_timer - delta, 0.0)
+
+
+func _update_jump_buffer(delta: float) -> void:
+	if Input.is_action_just_pressed("jump"):
+		_buffer_timer = balance.jump_buffer_time
+	else:
+		_buffer_timer = maxf(_buffer_timer - delta, 0.0)
+
+
+func _handle_run() -> void:
+	var direction := Input.get_axis("move_left", "move_right")
+	velocity.x = direction * balance.move_speed
+
+
+func _handle_jump() -> void:
+	var can_jump: bool = is_on_floor() or _coyote_timer > 0.0
+	if _buffer_timer > 0.0 and can_jump:
+		velocity.y = balance.jump_velocity
+		_buffer_timer = 0.0
+		_coyote_timer = 0.0
+	elif Input.is_action_just_released("jump") and velocity.y < 0.0:
+		# Variable jump height: cutting the button short cuts the rise.
+		velocity.y *= balance.jump_cut_multiplier
+
+
+## Resets state after a respawn/teleport so timers do not carry over.
+func reset_motion() -> void:
+	velocity = Vector2.ZERO
+	_coyote_timer = 0.0
+	_buffer_timer = 0.0

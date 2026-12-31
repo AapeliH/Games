@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="PlayerBalance" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/balance/player_balance.gd" id="1_pb"]
+
+[resource]
+script = ExtResource("1_pb")
+max_health = 100
+max_mana = 50
+block_reduction_pct = 0.5
+crit_chance = 0.05
+crit_mult = 1.5
+move_speed = 120.0
+jump_velocity = -300.0
+gravity = 900.0
+coyote_time = 0.1
+jump_buffer_time = 0.1
+jump_cut_multiplier = 0.45
