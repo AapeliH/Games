@@ -17,7 +17,7 @@ import { drawOrbs, drawBelt, drawBag, drawBossBar, drawSpell, beltSlotAt, bagCel
 import { rollLoot } from './loot.js';
 import { WorldMap } from './worldmap.js';
 import { buildSprites, drawText, textWidth } from './gfx.js';
-import { buildTileset } from './tiles.js';
+import { buildTileset, decorAt } from './tiles.js';
 import { buildBackground, drawBackground } from './background.js';
 import { sfx, toggleMute } from './audio.js';
 
@@ -41,6 +41,7 @@ export class Game {
     this.cheese = 0;
     this.weapon = null; // weapon in hand: null (ears) or a key of WEAPONS
     this.bonusHp = 0;   // permanent max health gained (pizza)
+    this.bonusMana = 0; // permanent max mana gained (purple flask)
     this.defeatedBosses = new Set();
     this.spells = ['squeak']; // known spells (keys of SPELLS)
     this.spell = 'squeak';    // the one J casts; K switches
@@ -76,6 +77,7 @@ export class Game {
     this.cheese = 0;
     this.weapon = null;
     this.bonusHp = 0;
+    this.bonusMana = 0;
     this.defeatedBosses = new Set();
     this.spells = ['squeak'];
     this.spell = 'squeak';
@@ -123,6 +125,8 @@ export class Game {
     this.player = new Player(start.x * TILE + 3, start.y * TILE + TILE - 13);
     this.player.maxHp += this.bonusHp;
     this.player.hp = this.player.maxHp;
+    this.player.maxMana += this.bonusMana;
+    this.player.mana = this.player.maxMana;
     if (this.door && this.enemies.some((e) => e.boss)) this.door.locked = true; // beat the boss first
     this.cam = { x: 0, y: 0 };
     this.updateCamera(true);
@@ -209,6 +213,16 @@ export class Game {
     if (old) this.inventory.add(old);
     sfx.item();
     return true;
+  }
+
+  raiseMaxMana(n) {
+    this.bonusMana += n;
+    if (this.player) {
+      this.player.maxMana += n;
+      this.player.mana += n;
+    }
+    this.say(`MAX MANA +${n}`);
+    sfx.oneUp();
   }
 
   raiseMaxHp(n) {
@@ -749,7 +763,11 @@ export class Game {
         const c = L.tiles[ty][tx];
         let img = null;
         switch (c) {
-          case '#': img = L.isSolid(tx, ty - 1) || ty === 0 ? ts.ground : ts.groundTop; break;
+          case '#':
+            if (!L.isSolid(tx, ty - 1) && ty > 0) img = ts.groundTop;
+            else if (ty < L.h - 1 && L.get(tx, ty + 1) !== '#' && !L.isSolid(tx, ty + 1)) img = ts.groundUnder;
+            else img = ts.ground;
+            break;
           case 'B': img = ts.brick; break;
           case 'S': img = ts.stone; break;
           case '=': img = ts.plat; break;
@@ -758,7 +776,23 @@ export class Game {
         if (!img) continue;
         const bump = this.bumps.get(`${tx},${ty}`);
         const oy = bump !== undefined ? BUMP_OFFSETS[bump] : 0;
-        ctx.drawImage(img, Math.round(tx * TILE - this.cam.x), Math.round(ty * TILE - this.cam.y + oy));
+        const sx = Math.round(tx * TILE - this.cam.x);
+        const sy = Math.round(ty * TILE - this.cam.y + oy);
+        ctx.drawImage(img, sx, sy);
+        if (c === '#') {
+          // rough dark edge where the ground ends at a pit or wall face
+          ctx.fillStyle = ts.edge;
+          if (!L.isSolid(tx - 1, ty) && tx > 0) ctx.fillRect(sx, sy + (img === ts.groundTop ? 1 : 0), 1, TILE);
+          if (!L.isSolid(tx + 1, ty) && tx < L.w - 1) ctx.fillRect(sx + TILE - 1, sy + (img === ts.groundTop ? 1 : 0), 1, TILE);
+          // a plant, crystal or pebbles on top of some ground tiles
+          if (img === ts.groundTop && L.get(tx, ty - 1) === ' ') {
+            const d = decorAt(tx, ty);
+            if (d) {
+              const spr = ts.decor[d];
+              ctx.drawImage(spr, sx + ((tx * 5) % (TILE - spr.width + 1)), sy - spr.height + 1);
+            }
+          }
+        }
       }
     }
   }

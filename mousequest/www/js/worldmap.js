@@ -98,11 +98,25 @@ const isEntrance = (c) => c >= '1' && c <= '9';
 
 // ------------------------------------------------------------------ art
 
-const MAP_PAL = {
-  p: '#6038c0', s: '#f0b890', w: '#f0f0f8', b: '#704018',
-  k: '#101018', y: '#f8d838', o: '#d08818', G: '#6c6c80', g: '#a0a0b4', e: '#28283a', r: '#d83020',
+// Night palette, matching the dark ruins look of the levels
+const N = {
+  grass: '#1f3c35', grass2: '#213e37', grassDot: '#2c5244', grassHi: '#3a6450',
+  path: '#4a4658', pathDark: '#3e3a4c', pathLight: '#5a566a',
+  water: '#0e2a3e', waterHi: '#2a7088', shore: '#2a3a44',
+  treeDark: '#0c2018', tree: '#1a4030', treeLight: '#2e6048', trunk: '#3a2416',
+  mountainBase: '#1a2a2a', rockDark: '#141420', rock: '#3a3c58', rockMid: '#2c2e46', snow: '#8a98b8',
+  wood: '#4a3020', woodLight: '#7a5232', woodDark: '#24160c',
+  outline: '#08080f', lamp: '#f8c048', lampLight: '#fff0a0', teal: '#58e0d0',
+  flowers: ['#b080f0', '#58e0d0', '#f0a0c0'],
 };
 
+const MAP_PAL = {
+  p: '#5030a8', s: '#e0a888', w: '#e8e8f8', b: '#5a3418',
+  k: '#08080f', y: '#d8a830', o: '#a06818', G: '#34364e', g: '#4e5070', e: '#101018', r: '#7048b8',
+  L: '#f8d070', t: '#58e0d0',
+};
+
+// the mouse hole: a cheese-coloured mound with a warmly lit doorway
 const HOME = [
   '..........kk....',
   '........kkyyk...',
@@ -112,12 +126,13 @@ const HOME = [
   'kkyyyyyyyyyyyyk.',
   'kyyoyyyyyyyyyyk.',
   'kyyyyyykkkyyoyk.',
-  'kyyyyykkkkkyyyk.',
-  'kyoyykkkkkkkyyk.',
-  'kyyyykkkkkkkyyk.',
+  'kyyyyykLLLkyyyk.',
+  'kyoyykLLLLLkyyk.',
+  'kyyyykLLLLLkyyk.',
   'kkkkkkkkkkkkkkk.',
 ];
 
+// the old tower: dark stone, a purple pennant and a glowing teal window
 const TOWER = [
   '.......kk.......',
   '.......krrk.....',
@@ -126,14 +141,36 @@ const TOWER = [
   'kkk.kkk..kkk.kkk',
   'kGk.kGk..kGk.kGk',
   'kGkkkGkkkkGkkkGk',
-  'kGGGGGGGGGGGGGGk',
-  'kGGgGGGGGGGGgGGk',
+  'kGGGGGGktkGGGGGk',
+  'kGGgGGGktkGGgGGk',
   'kGGGGGkkkkGGGGGk',
   'kGGGGkeeeekGGGGk',
   'kGgGkeeeeeekGgGk',
   'kGGGkeeeeeekGGGk',
   'kkkkkkkkkkkkkkkk',
 ];
+
+// Lights on the map (screen-space glows drawn each frame): tile chars that glow
+const LIGHTS = { H: '#f8c048', X: '#58e0d0', W: '#b080f0' };
+const ENTRANCE_LIGHT = '#f8c048';
+
+// A soft round glow, pre-rendered once per colour
+const glowCache = {};
+function glowSprite(color, r = 22) {
+  if (glowCache[color]) return glowCache[color];
+  const c = canvas(r * 2, r * 2);
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = color;
+  for (let i = 4; i >= 1; i--) {
+    ctx.globalAlpha = 0.08;
+    const rr = (r * i) / 4;
+    for (let y = -rr; y < rr; y++) {
+      const w = Math.round(Math.sqrt(rr * rr - y * y));
+      ctx.fillRect(r - w, Math.round(r + y), w * 2, 1);
+    }
+  }
+  return (glowCache[color] = c);
+}
 
 function drawTile(px, ctx, rows, tx, ty, variant, sprites) {
   const ch = rows[ty][tx];
@@ -142,39 +179,49 @@ function drawTile(px, ctx, rows, tx, ty, variant, sprites) {
   const at = (x, y) => (rows[y] && rows[y][x]) || '~';
 
   if (ch === '~' || ch === '=') {
-    px(X, Y, '#3878d8', TILE, TILE);
-    for (let i = 0; i < 2; i++) px(X + ((variant * 4 + i * 6 + tx * 3) % 12), Y + 4 + i * 8, '#a8d8ff', 4, 1);
+    px(X, Y, N.water, TILE, TILE);
+    for (let i = 0; i < 2; i++) px(X + ((variant * 4 + i * 6 + tx * 3) % 12), Y + 4 + i * 8, N.waterHi, 4, 1);
+    if ((tx * 7 + ty * 3) % 11 === 0) px(X + 8, Y + 9 + variant, '#a8f0e8', 1, 1); // moon glint
     if (ch === '=') {
-      px(X, Y + 2, '#3a1c08', TILE, 12);
-      for (let x = 0; x < 16; x += 4) px(X + x, Y + 3, '#c88840', 3, 10);
-      px(X, Y + 3, '#e8b060', TILE, 1);
+      px(X, Y + 2, N.woodDark, TILE, 12);
+      for (let x = 0; x < 16; x += 4) px(X + x, Y + 3, N.wood, 3, 10);
+      px(X, Y + 3, N.woodLight, TILE, 1);
+      px(X, Y + 2, '#545a6e', 1, 12); // iron rails
+      px(X, Y + 13, '#545a6e', TILE, 1);
     }
     return;
   }
 
-  // ground
-  const grass = (tx + ty) % 2 ? '#70c048' : '#78c850';
+  // ground: dark grass, or a cobbled stone path
   if (ch === ',') {
-    px(X, Y, '#e0c070', TILE, TILE);
-    px(X + ((tx * 7) % 13), Y + ((ty * 5) % 13), '#c0a050', 2, 1);
-    px(X + ((tx * 3 + 6) % 13), Y + ((ty * 11 + 4) % 13), '#c0a050', 2, 1);
+    // worn stone path: scattered flat stones on packed earth
+    px(X, Y, N.pathDark, TILE, TILE);
+    const stones = [[1, 1, 5, 4], [8, 2, 6, 3], [3, 7, 4, 3], [10, 8, 5, 4], [1, 12, 6, 3], [9, 13, 4, 2]];
+    for (const [x, y, w, h] of stones) {
+      const jx = (tx * 3 + y) % 2, jy = (ty * 5 + x) % 2;
+      px(X + x + jx, Y + y + jy, N.path, w, h);
+      px(X + x + jx, Y + y + jy, N.pathLight, w - 1, 1);
+    }
   } else {
-    px(X, Y, grass, TILE, TILE);
+    px(X, Y, (tx + ty) % 2 ? N.grass : N.grass2, TILE, TILE);
+    px(X + ((tx * 7) % 13), Y + ((ty * 5) % 13), N.grassDot, 2, 1);
+    px(X + ((tx * 3 + 6) % 13), Y + ((ty * 11 + 4) % 13), N.grassHi, 1, 2);
   }
-  // sandy shore
-  if (at(tx, ty - 1) === '~') px(X, Y, '#e8d890', TILE, 2);
-  if (at(tx, ty + 1) === '~') px(X, Y + 14, '#e8d890', TILE, 2);
-  if (at(tx - 1, ty) === '~') px(X, Y, '#e8d890', 2, TILE);
-  if (at(tx + 1, ty) === '~') px(X + 14, Y, '#e8d890', 2, TILE);
+  // muddy shore by the water
+  if (at(tx, ty - 1) === '~') px(X, Y, N.shore, TILE, 2);
+  if (at(tx, ty + 1) === '~') px(X, Y + 14, N.shore, TILE, 2);
+  if (at(tx - 1, ty) === '~') px(X, Y, N.shore, 2, TILE);
+  if (at(tx + 1, ty) === '~') px(X + 14, Y, N.shore, 2, TILE);
 
   const mountain = () => {
     for (let r = 0; r < 14; r++) {
       const half = Math.round(r * 0.55);
       for (let x = 7 - half; x <= 8 + half; x++) {
         const edge = x === 7 - half || x === 8 + half || r === 13;
-        px(X + x, Y + 2 + r, edge ? '#303040' : r < 4 ? '#ffffff' : x < 8 ? '#b0b0c0' : '#8080a0');
+        px(X + x, Y + 2 + r, edge ? N.rockDark : r < 3 ? N.snow : x < 8 ? N.rock : N.rockMid);
       }
     }
+    px(X + 3, Y + 14, '#2e5a40', 3, 1); // moss at the foot
   };
 
   if (ch === 'T') {
@@ -182,27 +229,29 @@ function drawTile(px, ctx, rows, tx, ty, variant, sprites) {
       for (let dx = -6; dx <= 6; dx++) {
         const d2 = dx * dx + dy * dy;
         if (d2 > 38) continue;
-        px(X + 8 + dx, Y + 7 + dy, d2 > 26 ? '#185028' : dx + dy < -3 ? '#68d070' : '#38a048');
+        px(X + 8 + dx, Y + 7 + dy, d2 > 26 ? N.treeDark : dx + dy < -3 ? N.treeLight : N.tree);
       }
     }
-    px(X + 7, Y + 13, '#704018', 2, 3);
+    px(X + 7, Y + 13, N.trunk, 2, 3);
   } else if (ch === 'f') {
-    px(X + 3, Y + 4, '#ffffff', 2, 2);
-    px(X + 10, Y + 8, '#ffe040', 2, 2);
-    px(X + 5, Y + 11, '#ff80a0', 2, 2);
+    // glowing night flowers
+    px(X + 3, Y + 4, N.flowers[0], 2, 2);
+    px(X + 10, Y + 8, N.flowers[1], 2, 2);
+    px(X + 5, Y + 11, N.flowers[2], 2, 2);
   } else if (ch === 'm') {
-    px(X, Y, '#5a8a40', TILE, TILE);
+    px(X, Y, N.mountainBase, TILE, TILE);
     mountain();
   } else if (ch === 'r') {
-    px(X + 4, Y + 7, '#101018', 8, 7);
-    px(X + 5, Y + 8, '#a0a0b0', 6, 5);
-    px(X + 5, Y + 8, '#d0d0e0', 3, 1);
+    px(X + 4, Y + 7, N.outline, 8, 7);
+    px(X + 5, Y + 8, N.rockMid, 6, 5);
+    px(X + 5, Y + 8, N.rock, 3, 1);
+    px(X + 9, Y + 8, '#2e5a40', 2, 1); // moss
   } else if (isSign(ch)) {
-    px(X + 7, Y + 9, '#3a1c08', 2, 7);
-    px(X + 2, Y + 2, '#3a1c08', 12, 8);
-    px(X + 3, Y + 3, '#d8a860', 10, 6);
-    px(X + 4, Y + 4, '#7a4a20', 8, 1);
-    px(X + 4, Y + 6, '#7a4a20', 6, 1);
+    px(X + 7, Y + 9, N.woodDark, 2, 7);
+    px(X + 2, Y + 2, N.woodDark, 12, 8);
+    px(X + 3, Y + 3, N.woodLight, 10, 6);
+    px(X + 4, Y + 4, N.woodDark, 8, 1);
+    px(X + 4, Y + 6, N.woodDark, 6, 1);
   } else if (ch === 'H') {
     ctx.drawImage(sprites.home, X, Y + 3);
   } else if (ch === 'X') {
@@ -212,29 +261,31 @@ function drawTile(px, ctx, rows, tx, ty, variant, sprites) {
   } else if (isEntrance(ch)) {
     const look = (WORLD.entrances[ch] || {}).look;
     if (look === 'cave') {
-      px(X, Y, '#5a8a40', TILE, TILE);
+      px(X, Y, N.mountainBase, TILE, TILE);
       mountain();
-      px(X + 4, Y + 9, '#101018', 8, 7);
-      px(X + 5, Y + 8, '#101018', 6, 1);
+      px(X + 4, Y + 9, N.outline, 8, 7);
+      px(X + 5, Y + 8, N.outline, 6, 1);
       px(X + 5, Y + 10, '#000000', 6, 6);
+      px(X + 3, Y + 8, N.lamp, 1, 2); // a lantern by the cave mouth
     } else if (look === 'stairs') {
       for (const [y, x0, x1] of [[3, 5, 10], [7, 3, 12], [11, 1, 14]]) {
-        px(X + x0 - 1, Y + y - 1, '#303040', x1 - x0 + 3, 5);
-        px(X + x0, Y + y, '#a0a8c0', x1 - x0 + 1, 3);
-        px(X + x0, Y + y, '#e0e8f8', x1 - x0 + 1, 1);
+        px(X + x0 - 1, Y + y - 1, N.outline, x1 - x0 + 3, 5);
+        px(X + x0, Y + y, N.rock, x1 - x0 + 1, 3);
+        px(X + x0, Y + y, N.snow, x1 - x0 + 1, 1);
       }
     } else {
-      // grassy mound with a wooden door
+      // mossy mound with an arched wooden door
       for (let y = 0; y < 16; y++) {
         for (let x = 0; x < 16; x++) {
           const d2 = (x - 7.5) ** 2 + (y - 16) ** 2;
           if (d2 > 64) continue;
-          px(X + x, Y + y, d2 > 50 ? '#185028' : '#48a048');
+          px(X + x, Y + y, d2 > 50 ? N.treeDark : N.tree);
         }
       }
-      px(X + 5, Y + 9, '#101018', 6, 7);
-      px(X + 6, Y + 10, '#a06030', 4, 6);
-      px(X + 8, Y + 13, '#f8d838', 1, 1);
+      px(X + 5, Y + 9, N.outline, 6, 7);
+      px(X + 6, Y + 10, N.wood, 4, 6);
+      px(X + 6, Y + 10, N.woodLight, 1, 6);
+      px(X + 8, Y + 13, N.lamp, 1, 1);
     }
   }
 }
@@ -269,11 +320,16 @@ export class WorldMap {
     this.terrain = [renderTerrain(world, 0, sprites), renderTerrain(world, 1, sprites)];
     this.entranceTiles = [];
     this.npcTiles = [];
+    this.lights = [];     // glowing spots: home, tower, wizard, entrances
+    this.fireflies = [];  // drift around the flower patches
     for (let ty = 0; ty < this.h; ty++) {
       for (let tx = 0; tx < this.w; tx++) {
         const c = this.rows[ty][tx];
         if (c === 'H') this.spawn = { tx, ty: ty + 1 };
         if (world.npcs[c]) this.npcTiles.push({ tx, ty, ...world.npcs[c] });
+        if (LIGHTS[c]) this.lights.push({ x: tx * TILE + 8, y: ty * TILE + 10, color: LIGHTS[c] });
+        if (isEntrance(c)) this.lights.push({ x: tx * TILE + 8, y: ty * TILE + 11, color: ENTRANCE_LIGHT, small: true });
+        if (c === 'f' && (tx + ty) % 2 === 0) this.fireflies.push({ x: tx * TILE + 8, y: ty * TILE + 8, phase: (tx * 13 + ty * 7) % 64 });
         if (isEntrance(c)) this.entranceTiles.push({ tx, ty, ch: c, ...world.entrances[c] });
       }
     }
@@ -402,9 +458,22 @@ export class WorldMap {
     const g = this.game;
     const W = g.viewW;
     const cam = this.camera(W);
-    ctx.fillStyle = '#3878d8';
+    ctx.fillStyle = N.water;
     ctx.fillRect(0, 0, W, VIEW_H);
     ctx.drawImage(this.terrain[(this.t >> 5) % 2], -cam.x, -cam.y);
+
+    // warm and teal lights glowing in the dark, flickering slightly
+    for (const l of this.lights) {
+      const r = l.small ? 14 : 22 + ((this.t >> 3) % 2);
+      ctx.drawImage(glowSprite(l.color, r), Math.round(l.x - r - cam.x), Math.round(l.y - r - cam.y));
+    }
+    // fireflies drifting over the flower patches
+    ctx.fillStyle = '#d8ff90';
+    for (const f of this.fireflies) {
+      const a = (this.t + f.phase * 7) / 40;
+      if (Math.sin(a * 3 + f.phase) < -0.3) continue; // blink
+      ctx.fillRect(Math.round(f.x + Math.sin(a) * 10 - cam.x), Math.round(f.y + Math.cos(a * 1.3) * 6 - cam.y), 1, 1);
+    }
 
     // cleared entrances get a floating cheese
     const bob = (this.t >> 4) % 2;

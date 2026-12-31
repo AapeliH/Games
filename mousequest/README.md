@@ -73,16 +73,18 @@ waits **Grubsnout**, a giant anteater (100 health). Like Old Snapper, he keeps t
 exit door barred until he is beaten, so you need to beat him to clear level 3 and
 finish the wizard's quest.
 
-- He shuffles toward you on all fours. When he stops and **sniffs**, his long
-  **tongue** is about to shoot out along the ground: jump over it.
+- He waddles toward you upright, arms out. When he drops to all fours and
+  **sniffs**, his long **tongue** is about to shoot out along the ground: jump
+  over it.
 - Every few attacks he **rears up** on his hind legs and **slams** the ground.
   Shockwaves roll out both ways: jump over them too.
-- After each attack he stops, **tired** and panting: the best moment to hit him.
+- After each attack he stops and pants (still down after the tongue, standing
+  after the slam): the best moment to hit him.
 - At half health he gets angry: he moves faster, his tongue reaches further, and
   he slams twice.
 
-The first time you beat him he drops a **pizza** (+20 maximum health) and a mana
-potion.
+The first time you beat him he drops a **purple flask** and a mana potion. Drink
+the flask from the backpack (`H`) to raise your maximum mana by 10 for good.
 
 Slain enemies randomly drop cheese, hearts, and health or mana potions (tables in
 `js/loot.js`). Drops vanish after about 8 seconds. 100 cheese = extra life.
@@ -113,6 +115,19 @@ Press `I` to open the backpack (the game pauses). Arrows move the cursor over th
 and the belt row, `H` uses the item, `N` picks it up and puts it down (swapping or
 stacking), and `I` closes. On touch, tap a cell to select it and tap it again to pick
 up or put down. You start a new game with 2 health potions and 1 mana potion.
+
+## Look
+
+The levels use a dark, moody ruins style: mossy cut stone on rough rock, wooden
+crates and planks, iron spikes, purple banners, glowing teal windows and warm
+lanterns. Outdoor levels (theme `overworld`) are ruins at night with a moon,
+castle towers and an old mill with a water wheel; the cave (theme `cave`) is the
+inside of the mill. All art is drawn in code (`tiles.js`, `background.js`), so the
+palettes at the top of those files restyle everything. Ferns, crystals, mushrooms
+and pebbles appear on top of the ground automatically (`decorAt` in `tiles.js`).
+The overworld map is night-time too: dark grass, worn stone paths, glowing
+flowers with fireflies, and warm or teal light around your home, the tower, the
+wizard and every level entrance (palette `N` at the top of `worldmap.js`).
 
 ## Overworld
 
@@ -171,8 +186,8 @@ mousequest/
 │       │   ├── pieces.js      optional shared 20x12 chunks + tile legend
 │       │   └── meadow.js, cave.js, hilltops.js
 │       ├── gfx.js         pixel-art sprites as text + bitmap font  ← redraw here
-│       ├── tiles.js       tile art per theme (overworld, cave)
-│       ├── background.js  parallax sky / hills / cave
+│       ├── tiles.js       tile art per theme (overworld, cave) + ground decorations
+│       ├── background.js  parallax backgrounds: night ruins outside, old mill inside
 │       ├── input.js       keyboard + gamepad → named actions, button names for prompts
 │       ├── touch.js       on-screen controls
 │       └── audio.js       generated chiptune sound effects

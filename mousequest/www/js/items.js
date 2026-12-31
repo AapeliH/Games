@@ -52,6 +52,16 @@ export const ITEMS = {
       return true;
     },
   },
+  manaFlask: {
+    name: 'FLASK - MAX MANA +10',
+    sprite: 'flask',
+    stack: 3,
+    belt: false,
+    use(game) {
+      game.raiseMaxMana(PLAYER.flaskMaxMana);
+      return true;
+    },
+  },
   // Weapons in the bag: using one puts it in your paws (the old one goes to the bag)
   needle: { name: 'NEEDLE SWORD', sprite: 'needle', stack: 1, belt: false, weapon: 'needle', use: (game) => game.equip('needle') },
   stick: { name: 'TURTLE STICK', sprite: 'stick', stack: 1, belt: false, weapon: 'stick', use: (game) => game.equip('stick') },

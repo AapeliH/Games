@@ -31,6 +31,7 @@ export const PLAYER = {
   spellCost: 5,           // squeak wave (J)
   spellDamage: 15,
   pizzaMaxHp: 20,         // eating a pizza raises max health permanently
+  flaskMaxMana: 10,       // drinking a purple flask raises max mana permanently
   spellSpeed: 3,
   startLives: 3,
   invulnFrames: 90,

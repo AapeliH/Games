@@ -1,14 +1,16 @@
 // Boss: Grubsnout, a giant anteater (end of the Hilltops, map char 'A').
-// Drawn after the sketches: on all fours with a huge bushy tail when walking,
-// standing up with its arms out and its long snout hanging down when it attacks.
-//   walk   -> shuffles toward the mouse on all fours
-//   sniff  -> lowers its snout and sniffs (your cue: get ready to jump)
+// Drawn after the sketches: walks upright with its arms out and its long snout
+// hanging down (first sketch), drops to all fours with its huge bushy tail to
+// use its tongue (second sketch).
+//   walk   -> waddles toward the mouse on its hind legs
+//   sniff  -> drops to all fours and sniffs (your cue: get ready to jump)
 //   tongue -> the tongue shoots out along the ground; jump over it
-//   rear   -> stands up on its hind legs, arms raised
+//   tired  -> stays down, panting: the best moment to hit it
+//   rear   -> raises its arms high
 //   slam   -> slams the ground: shockwaves roll out both ways; jump over them
-//   tired  -> catches its breath: the best moment to hit it
+//   rest   -> catches its breath standing up: another chance to hit it
 // At half health it gets angry: faster, longer tongue, more shockwaves.
-// The first time it is beaten it drops a pizza and a mana potion.
+// The first time it is beaten it drops a purple flask (+10 max mana) and a mana potion.
 
 import { Enemy } from './entities.js';
 import { TILE, PHYS } from './config.js';
@@ -66,23 +68,21 @@ function painter(c) {
 
 const tailFur = (x, y) => ((x * 2 + y) % 5 === 0 ? FUR_LIGHT : (x + y * 3) % 7 === 0 ? FUR : FUR_DARK);
 
-// Side view, facing right, on all fours (the second sketch)
+// Side view, facing right, down on all fours (the second sketch): sniff / tongue
 function sideFrame(pose) {
   const c = canvas(SW, SIDE_H);
   const { px, ellipse, limb } = painter(c);
-  const step = pose === 'walk2' ? 1 : pose === 'walk1' ? -1 : 0;
   const snoutDown = pose === 'sniff' ? 2 : 0;
 
   // the huge bushy tail, drooping behind
   ellipse(13, 17, 13, 9, tailFur);
   for (let i = 0; i < 5; i++) px(3 + i * 4, 24 + (i % 2), FUR_DARK, 2, 2); // shaggy fringe
 
-  // legs: drawn before the body so they come out from under it
-  // (far legs darker, a step out of phase with the near ones)
-  const farX = [26 - step * 2, 44 + step * 2];
-  const nearX = [21 + step * 2, 39 - step * 2];
+  // legs: drawn before the body so they come out from under it (far legs darker)
+  const farX = [26, 44];
+  const nearX = [21, 39];
   for (const x of farX) limb(x, 20, x, 27, 4, 4, FUR_DARK);
-  for (const x of nearX) limb(x, 20, x, 27 - (x === nearX[0] ? Math.max(0, step) : Math.max(0, -step)), 5, 4, FUR);
+  for (const x of nearX) limb(x, 20, x, 27, 5, 4, FUR);
 
   // body
   ellipse(31, 16, 14, 10, (x, y) => (y > 21 ? BELLY : y < 10 ? FUR_LIGHT : FUR));
@@ -94,13 +94,11 @@ function sideFrame(pose) {
 
   // big round paws with claws
   for (const x of farX) ellipse(x + 1, 29, 3.5, 2, FUR_DARK);
-  const paw = (x, lift) => {
-    ellipse(x + 1, 29 - lift, 4.5, 2.5, FUR);
-    px(x + 5, 30 - lift, CLAW, 1, 1);
-    px(x + 5, 28 - lift, CLAW, 1, 1);
-  };
-  paw(nearX[0], Math.max(0, step));
-  paw(nearX[1], Math.max(0, -step));
+  for (const x of nearX) {
+    ellipse(x + 1, 29, 4.5, 2.5, FUR);
+    px(x + 5, 30, CLAW, 1, 1);
+    px(x + 5, 28, CLAW, 1, 1);
+  }
 
   // head and the long snout, angled down to the ground
   ellipse(48, 11, 6, 5, FUR_LIGHT);
@@ -117,59 +115,70 @@ function sideFrame(pose) {
   return c;
 }
 
-// Front view, standing on its hind legs (the first sketch)
+// Front view, standing on its hind legs (the first sketch). In the right-facing
+// frames the tail sticks out on the left (behind) and the snout leans right.
+//   walk1 / walk2: waddling, arms out to the sides   rear: arms up   slam: arms down
 function standFrame(pose) {
   const c = canvas(SW, STAND_H);
   const { px, ellipse, limb } = painter(c);
   const up = pose === 'rear';
+  const walking = pose === 'walk1' || pose === 'walk2';
+  const sway = pose === 'walk1' ? -1 : pose === 'walk2' ? 1 : 0;
 
   // bushy tail behind, sticking out to one side
-  ellipse(46, 30, 12, 8, tailFur);
+  ellipse(14, 30, 12, 8, tailFur);
 
-  // legs and big feet
-  limb(25, 32, 24, 39, 6, 6, FUR);
-  limb(35, 32, 36, 39, 6, 6, FUR);
-  ellipse(22, 41, 5.5, 2.5, FUR);
-  ellipse(38, 41, 5.5, 2.5, FUR);
-  px(17, 42, CLAW, 2, 1);
-  px(42, 42, CLAW, 2, 1);
+  // legs and big feet (one foot lifts as it waddles)
+  const liftL = sway < 0 ? 2 : 0;
+  const liftR = sway > 0 ? 2 : 0;
+  limb(25, 32, 24, 39 - liftL, 6, 6, FUR);
+  limb(35, 32, 36, 39 - liftR, 6, 6, FUR);
+  ellipse(22, 41 - liftL, 5.5, 2.5, FUR);
+  ellipse(38, 41 - liftR, 5.5, 2.5, FUR);
+  px(17, 42 - liftL, CLAW, 2, 1);
+  px(42, 42 - liftR, CLAW, 2, 1);
 
   // round body with a pale belly
   ellipse(30, 26, 10, 10, (x, y) => (Math.abs(x - 30) < 6 && y > 21 ? BELLY : FUR));
 
-  // arms out to the sides with big round fists (raised when rearing up)
-  const hands = up ? [[7, 12], [53, 12]] : [[13, 38], [47, 38]];
+  // arms out to the sides with big round fists (raised when rearing up,
+  // down when slamming, swinging a little while walking)
+  const hands = up ? [[7, 12], [53, 12]] : walking ? [[8, 24 + sway * 2], [52, 24 - sway * 2]] : [[13, 38], [47, 38]];
   limb(23, 20, hands[0][0] + 2, hands[0][1], 6, 5, FUR);
   limb(37, 20, hands[1][0] - 2, hands[1][1], 6, 5, FUR);
   for (const [hx, hy] of hands) {
     ellipse(hx, hy, 4, 4, FUR_LIGHT);
-    px(hx - 2, hy + (up ? -5 : 3), CLAW, 1, 2);
-    px(hx + 1, hy + (up ? -5 : 3), CLAW, 1, 2);
+    const cy = up ? -5 : walking ? 2 : 3;
+    px(hx - 2, hy + cy, CLAW, 1, 2);
+    px(hx + 1, hy + cy, CLAW, 1, 2);
   }
 
-  // head with two round ears and angry eyes
-  ellipse(24, 4, 2.5, 2.5, FUR);
-  ellipse(36, 4, 2.5, 2.5, FUR);
-  ellipse(30, 10, 7, 6, FUR_LIGHT);
-  // long snout hanging down over the belly
-  limb(30, 16, 30, 29, 5, 2.5, FUR_LIGHT);
-  px(29, 29, K, 3, 2);
+  // head with two round ears and angry eyes (turned a bit toward where it walks)
+  const hx = walking ? 31 : 30;
+  ellipse(hx - 6, 4, 2.5, 2.5, FUR);
+  ellipse(hx + 6, 4, 2.5, 2.5, FUR);
+  ellipse(hx, 10, 7, 6, FUR_LIGHT);
+  // long snout hanging down over the belly, tip swinging forward when walking
+  const tipX = walking ? hx + 3 : hx;
+  limb(hx, 16, tipX, 29, 5, 2.5, FUR_LIGHT);
+  px(tipX - 1, 29, K, 3, 2);
   // big eyes with angry brows slanting down to the middle
-  px(25, 9, K, 5, 5); px(26, 10, '#ffffff', 3, 3); px(27, 11, K, 2, 2);
-  px(31, 9, K, 5, 5); px(32, 10, '#ffffff', 3, 3); px(32, 11, K, 2, 2);
-  px(24, 7, K, 2, 1); px(26, 8, K, 3, 1);
-  px(35, 7, K, 2, 1); px(32, 8, K, 3, 1);
-  if (!up) px(29, 31, TONGUE, 2, 2);
+  const ex = hx - 30;
+  px(25 + ex, 9, K, 5, 5); px(26 + ex, 10, '#ffffff', 3, 3); px(27 + ex + (walking ? 1 : 0), 11, K, 2, 2);
+  px(31 + ex, 9, K, 5, 5); px(32 + ex, 10, '#ffffff', 3, 3); px(32 + ex + (walking ? 1 : 0), 11, K, 2, 2);
+  px(24 + ex, 7, K, 2, 1); px(26 + ex, 8, K, 3, 1);
+  px(35 + ex, 7, K, 2, 1); px(32 + ex, 8, K, 3, 1);
+  if (pose === 'slam') px(tipX - 1, 31, TONGUE, 2, 2);
   return c;
 }
 
 export function buildAnteaterSprites() {
   const out = {};
-  for (const pose of ['walk1', 'walk2', 'sniff', 'tongue']) {
+  for (const pose of ['sniff', 'tongue']) {
     const r = sideFrame(pose);
     out[pose] = { r, l: flipH(r) };
   }
-  for (const pose of ['rear', 'slam']) {
+  for (const pose of ['walk1', 'walk2', 'rear', 'slam']) {
     const r = standFrame(pose);
     out[pose] = { r, l: flipH(r) };
   }
@@ -216,10 +225,11 @@ class Shockwave {
 
 const SIDE = { w: 36, h: 22, ox: 16 };  // hitbox on all fours (ox: hitbox left edge in the right-facing sprite)
 const STAND = { w: 20, h: 38, ox: 20 }; // hitbox standing up
+const DOWN_MODES = new Set(['sniff', 'tongue', 'tired']); // on all fours
 
 export class AnteaterBoss extends Enemy {
   constructor(tx, ty) {
-    super(tx * TILE - 10, (ty + 1) * TILE - SIDE.h, SIDE.w, SIDE.h);
+    super(tx * TILE - 2, (ty + 1) * TILE - STAND.h, STAND.w, STAND.h);
     this.id = 'grubsnout';
     this.name = 'GRUBSNOUT THE ANTEATER';
     this.boss = true;
@@ -230,7 +240,7 @@ export class AnteaterBoss extends Enemy {
     this.score = 8000;
     this.knockback = false;
     this.hurtFrames = 24;
-    this.drops = ['pizza', 'manaPotion'];
+    this.drops = ['manaFlask', 'manaPotion'];
     this.mode = 'walk';
     this.t = 0;
     this.dir = -1;
@@ -246,12 +256,12 @@ export class AnteaterBoss extends Enemy {
   }
 
   get standing() {
-    return this.mode === 'rear' || this.mode === 'slam';
+    return !DOWN_MODES.has(this.mode);
   }
 
   // Switch pose, keeping the feet on the ground and the body centred
   setMode(mode) {
-    const box = mode === 'rear' || mode === 'slam' ? STAND : SIDE;
+    const box = DOWN_MODES.has(mode) ? SIDE : STAND;
     if (box.w !== this.w || box.h !== this.h) {
       const cx = this.cx;
       const bottom = this.y + this.h;
@@ -337,10 +347,11 @@ export class AnteaterBoss extends Enemy {
         if (this.angry && this.t === 26) this.slam(game); // a second slam when angry
         if (this.t >= (this.angry ? 50 : 30)) {
           this.attacks = 0;
-          this.setMode('tired');
+          this.setMode('rest');
         }
         break;
-      case 'tired':
+      case 'tired': // down on all fours after the tongue
+      case 'rest': // standing after the slam
         this.vx = 0;
         if (this.t >= (this.angry ? 34 : 50)) this.setMode('walk');
         break;
@@ -397,6 +408,7 @@ export class AnteaterBoss extends Enemy {
     let pose = this.mode;
     if (pose === 'walk') pose = (game.frame >> 3) % 2 ? 'walk1' : 'walk2';
     if (pose === 'tired') pose = 'sniff';
+    if (pose === 'rest') pose = 'slam';
     const set = game.sprites.anteater[pose];
     const img = this.dir > 0 ? set.r : set.l;
     const box = this.standing ? STAND : SIDE;
@@ -406,10 +418,10 @@ export class AnteaterBoss extends Enemy {
     const sy = Math.round(this.y + this.h - img.height - cam.y);
     ctx.drawImage(img, sx, sy);
 
-    if (this.mode === 'tired' && (game.frame >> 4) % 2) {
+    if ((this.mode === 'tired' || this.mode === 'rest') && (game.frame >> 4) % 2) {
       // panting puffs over its head
       ctx.fillStyle = '#ffffff';
-      const hx = this.dir > 0 ? sx + 48 : sx + 8;
+      const hx = this.mode === 'rest' ? sx + 30 + this.dir * 8 : this.dir > 0 ? sx + 48 : sx + 8;
       ctx.fillRect(hx, sy - 4, 2, 2);
       ctx.fillRect(hx + 3 * this.dir, sy - 7, 2, 2);
     }
