@@ -11,6 +11,7 @@ import { Beetle, Bat, Cheese, HeartItem, NeedlePickup, ItemPickup, SqueakWave, D
 import { ITEMS, WEAPONS } from './items.js';
 import { SPELLS } from './spells.js';
 import { TurtleBoss, buildTurtleSprites } from './boss.js';
+import { AnteaterBoss, buildAnteaterSprites } from './anteater.js';
 import { Inventory } from './inventory.js';
 import { drawOrbs, drawBelt, drawBag, drawBossBar, drawSpell, beltSlotAt, bagCellAt, spellBoxAt } from './ui.js';
 import { rollLoot } from './loot.js';
@@ -32,6 +33,7 @@ export class Game {
     this.frame = 0;
     this.sprites = buildSprites();
     this.sprites.turtle = buildTurtleSprites();
+    this.sprites.anteater = buildAnteaterSprites();
     this.tilesets = {};
     this.backgrounds = {};
     this.lives = PLAYER.startLives;
@@ -143,6 +145,7 @@ export class Game {
       case 'p': this.items.push(new ItemPickup('healthPotion', tx, ty)); break;
       case 'q': this.items.push(new ItemPickup('manaPotion', tx, ty)); break;
       case 'T': this.enemies.push(new TurtleBoss(tx, ty)); break;
+      case 'A': this.enemies.push(new AnteaterBoss(tx, ty)); break;
       case 'D': this.door = new Door(tx, ty); break;
     }
   }
@@ -623,10 +626,14 @@ export class Game {
       }
     }
 
-    // enemy weapon swings (e.g. the boss's stick)
+    // enemy attacks besides body contact (the turtle's stick, the anteater's
+    // tongue and shockwaves): attackBox() gives one box or a list; a box may
+    // carry its own damage
     for (const e of this.enemies) {
-      const box = !e.dead && e.attackBox();
-      if (box && overlap(p, box)) this.hurtPlayer(e.cx, e.damage);
+      if (e.dead) continue;
+      for (const box of [].concat(e.attackBox() || [])) {
+        if (overlap(p, box)) this.hurtPlayer(box.x + box.w / 2, box.damage || e.damage);
+      }
     }
 
     for (const pr of this.projectiles) pr.update(this);

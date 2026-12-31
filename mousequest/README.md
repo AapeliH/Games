@@ -66,6 +66,24 @@ The first time you beat him he drops his **stick** and a **pizza**. Eat the pizz
 from the backpack (`H`) to raise your maximum health by 20 for good. Replaying the
 cave lets you fight him again, but without the loot.
 
+### Grubsnout the anteater (boss)
+
+At the end of the Hilltops (level 3), past a rest stop with a heart and potions,
+waits **Grubsnout**, a giant anteater (100 health). Like Old Snapper, he keeps the
+exit door barred until he is beaten, so you need to beat him to clear level 3 and
+finish the wizard's quest.
+
+- He shuffles toward you on all fours. When he stops and **sniffs**, his long
+  **tongue** is about to shoot out along the ground: jump over it.
+- Every few attacks he **rears up** on his hind legs and **slams** the ground.
+  Shockwaves roll out both ways: jump over them too.
+- After each attack he stops, **tired** and panting: the best moment to hit him.
+- At half health he gets angry: he moves faster, his tongue reaches further, and
+  he slams twice.
+
+The first time you beat him he drops a **pizza** (+20 maximum health) and a mana
+potion.
+
 Slain enemies randomly drop cheese, hearts, and health or mana potions (tables in
 `js/loot.js`). Drops vanish after about 8 seconds. 100 cheese = extra life.
 
@@ -138,6 +156,7 @@ mousequest/
 │       ├── player.js      the mouse: movement, jump, ear spin, stab, downthrust
 │       ├── entities.js    enemies (Beetle, Bat) with health + damage, pickups, exit door
 │       ├── boss.js        Old Snapper, the turtle boss: art, attack pattern
+│       ├── anteater.js    Grubsnout, the anteater boss: art, tongue and shockwaves
 │       ├── loot.js        what enemies drop, with weights  ← tune drops here
 │       ├── items.js       weapons (damage, reach) and backpack items  ← tune damage here
 │       ├── spells.js      spells: mana cost, damage, HUD icon, projectile
@@ -179,9 +198,11 @@ mousequest/
 - **New enemy:** subclass `Enemy` in `entities.js`, pick a map character, and add
   it to `Game.spawn()` in `game.js`. Set `this.loot` to a table name from `loot.js`,
   and `hp` / `damage` for its health and how hard it hits.
-- **New boss:** see `TurtleBoss` in `boss.js`. Set `boss = true`, an `id`, a `name`
-  and a `drops` list of guaranteed item ids. A level with a boss locks its exit door
-  until the boss falls, and the drops are given only the first time.
+- **New boss:** see `TurtleBoss` in `boss.js` or `AnteaterBoss` in `anteater.js`.
+  Set `boss = true`, an `id`, a `name` and a `drops` list of guaranteed item ids. A
+  level with a boss locks its exit door until the boss falls, and the drops are given
+  only the first time. `attackBox()` may return a list of hitboxes, each with its own
+  `damage`.
 - **New backpack item:** add it to `ITEMS` in `items.js` (name, sprite, stack size,
   whether it fits the belt, and a `use()` function), draw its sprite in `gfx.js`, and
   add its id to a loot table in `loot.js`.

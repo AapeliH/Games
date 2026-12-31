@@ -9,10 +9,11 @@ import { TILE } from './config.js';
 //   'P'  player start   'e'  beetle   'b'  bat   'c'  cheese   'h'  heart
 //   'w'  needle sword (equipment)    'D'  exit door
 //   'p'  health potion   'q'  mana potion   'T'  turtle boss (Old Snapper)
+//   'A'  anteater boss (Grubsnout)
 export const SOLID = new Set(['#', 'B', 'S']);
 export const ONE_WAY = new Set(['=']);
 export const HAZARD = new Set(['^']);
-const SPAWNS = new Set(['P', 'e', 'b', 'c', 'h', 'w', 'D', 'p', 'q', 'T']);
+const SPAWNS = new Set(['P', 'e', 'b', 'c', 'h', 'w', 'D', 'p', 'q', 'T', 'A']);
 
 export function assembleChunks(chunks, levelName = '') {
   const height = Math.max(...chunks.map((c) => c.length));
