@@ -15,14 +15,24 @@ Android app with [Capacitor](https://capacitorjs.com/).
 | --- | --- | --- | --- |
 | Move | Arrow keys | D-pad | D-pad / left stick |
 | Jump (hold = higher) | `H` | JUMP | A |
-| Attack: ear spin (unarmed) / weapon stab | `N` | HIT | X / B |
+| Attack: ear spin (unarmed) / weapon stab | `N` | HIT | X |
 | Downthrust (with a weapon) | `Down` while in the air | D-pad down | Down |
 | Cast spell (costs mana) | `J` | MAGIC | Y |
-| Switch spell | `K` | tap the spell box | LT / RT |
+| Switch spell | `K` | tap the spell box | B |
 | Backpack (pauses) | `I` or `B` | BAG | Back / Select |
-| Use belt slot 1–4 | `1` `2` `3` `4` | tap the slot | LB / RB (slots 1–2) |
+| Use belt slot 1–4 | `1` `2` `3` `4` | tap the slot | LB / RB / LT / RT |
+| Close backpack / dialog, resume from pause | `I` / `H` / `P` | BAG | B |
 | Pause | `Enter` / `P` / `Esc` | II | Start |
-| Mute | `M` | – | – |
+| Mute | `M` | – | R3 (click right stick) |
+
+Gamepad names are Xbox style; on a PlayStation pad A = Cross, B = Circle,
+X = Square, Y = Triangle. Plug in or pair a controller any time (press a button so
+the browser notices it). On-screen prompts switch to the buttons of whatever you
+used last, the touch buttons hide while you play with a gamepad, and the
+controller rumbles when you get hurt or beat a boss (where the browser supports
+it). If the gamepad disconnects during a level, the game pauses. The Android app's
+WebView supports the same gamepad API, so controllers should work there too
+(not tried on a device yet).
 
 Stomp, ear-spin or stab enemies. The ear spin hits both sides at once. The needle
 sword lies further into level 1: once you have it, `N` becomes a longer forward stab
@@ -144,7 +154,7 @@ mousequest/
 │       ├── gfx.js         pixel-art sprites as text + bitmap font  ← redraw here
 │       ├── tiles.js       tile art per theme (overworld, cave)
 │       ├── background.js  parallax sky / hills / cave
-│       ├── input.js       keyboard + gamepad → named actions
+│       ├── input.js       keyboard + gamepad → named actions, button names for prompts
 │       ├── touch.js       on-screen controls
 │       └── audio.js       generated chiptune sound effects
 ├── capacitor.config.json

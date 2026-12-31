@@ -46,12 +46,14 @@ export function spellLayout(viewW) {
 
 // Box left of the mana orb: the spell J casts and its mana cost (grey when
 // there is not enough mana). A K hint shows once there is more than one spell.
-export function drawSpell(ctx, viewW, spell, canSwitch, mana) {
+// switchLabel: button name that switches spells, or null with only one spell
+export function drawSpell(ctx, viewW, spell, switchLabel, mana) {
+  const canSwitch = !!switchLabel;
   const { x, y } = spellLayout(viewW);
   drawSlot(ctx, null, x, y, null, { highlight: canSwitch });
   spell.icon(ctx, x + 3, y + 2);
   drawText(ctx, String(spell.cost), x + CELL - 6 * String(spell.cost).length, y + CELL - 6, mana >= spell.cost ? '#90b0ff' : '#606078');
-  if (canSwitch) drawText(ctx, 'K', x + 1, y - 7, '#f8d838');
+  if (canSwitch && switchLabel.length <= 3) drawText(ctx, switchLabel, x + 1, y - 7, '#f8d838');
 }
 
 export function spellBoxAt(viewW, px, py) {
@@ -140,7 +142,7 @@ export function bagCellAt(viewW, px, py) {
   return null;
 }
 
-export function drawBag(ctx, viewW, sprites, inv, message, weaponId) {
+export function drawBag(ctx, viewW, sprites, inv, message, weaponId, help = 'H:USE  N:MOVE  I:CLOSE') {
   const L = bagLayout(viewW);
   ctx.fillStyle = 'rgba(0,0,0,0.45)';
   ctx.fillRect(0, 0, viewW, VIEW_H);
@@ -185,5 +187,5 @@ export function drawBag(ctx, viewW, sprites, inv, message, weaponId) {
   }
   if (message) info = message;
   drawText(ctx, info, L.x + 6, L.beltY + CELL + 6, message ? '#ff9090' : '#ffffff');
-  drawText(ctx, 'H:USE  N:MOVE  I:CLOSE', L.x + 6, L.beltY + CELL + 16, '#a8a8c0');
+  drawText(ctx, help, L.x + 6, L.beltY + CELL + 16, '#a8a8c0');
 }

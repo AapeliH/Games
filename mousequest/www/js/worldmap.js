@@ -356,7 +356,7 @@ export class WorldMap {
     const confirm = inp.pressed('jump') || inp.pressed('start') || inp.pressed('action');
 
     if (this.dialog) {
-      if (confirm) this.dialog = null;
+      if (confirm || inp.pressed('back')) this.dialog = null;
       return;
     }
 
@@ -449,7 +449,8 @@ export class WorldMap {
 
     if (this.focus && !this.dialog) {
       const f = this.focus;
-      const action = f.kind === 'level' ? (f.cleared ? 'H: REPLAY' : 'H: ENTER') : f.kind === 'talk' ? 'H: TALK' : 'H: READ';
+      const verb = f.kind === 'level' ? (f.cleared ? 'REPLAY' : 'ENTER') : f.kind === 'talk' ? 'TALK' : 'READ';
+      const action = `${this.game.input.label('jump')}: ${verb}`;
       band(VIEW_H - 30, 12);
       drawText(ctx, f.name, 6, VIEW_H - 27);
       drawText(ctx, action, W - textWidth(action) - 6, VIEW_H - 27, '#f8d838');
@@ -466,7 +467,7 @@ export class WorldMap {
       ctx.fillStyle = '#101028';
       ctx.fillRect(bx, by, bw, bh);
       drawText(ctx, this.dialog.title, bx + 8, by + 6, '#f8d838');
-      lines.forEach((line, i) => drawText(ctx, line, bx + 8, by + 18 + i * 10));
+      lines.forEach((line, i) => drawText(ctx, this.game.input.fmt(line), bx + 8, by + 18 + i * 10));
     }
 
     if (this.message && (this.message.t >> 3) % 4 !== 0) {

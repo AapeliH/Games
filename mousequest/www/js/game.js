@@ -49,6 +49,15 @@ export class Game {
     this.bagOpen = false;
     this.bagMsg = null;
     this.map = new WorldMap(this);
+    this.toast = null; // short notice at the top of the screen, e.g. gamepad connected
+    input.onPadChange = (connected) => {
+      if (connected) {
+        this.showToast('GAMEPAD CONNECTED');
+      } else {
+        this.showToast('GAMEPAD DISCONNECTED');
+        if (this.state === 'play' && !this.bagOpen) this.state = 'pause';
+      }
+    };
     this.startTitle();
   }
 
@@ -221,12 +230,17 @@ export class Game {
     sfx.roar();
   }
 
+  showToast(text, t = 150) {
+    this.toast = { text, t };
+  }
+
   bossDefeated(boss) {
     this.defeatedBosses.add(boss.id);
     for (let i = 0; i < 4; i++) this.poof(boss.cx + (i - 1.5) * 8, boss.cy - (i % 2) * 8);
     if (this.door) this.door.locked = false;
     this.showBanner([`${boss.name} IS DEFEATED!`, 'THE WAY OUT IS OPEN'], 240);
     sfx.bossDown();
+    this.input.rumble(0.8, 400);
   }
 
   // Called when an enemy dies: guaranteed boss drops the first time, else roll its loot table
@@ -319,7 +333,7 @@ export class Game {
   updateBag(inp) {
     const inv = this.inventory;
     if (this.bagMsg && --this.bagMsg.t <= 0) this.bagMsg = null;
-    if (inp.pressed('bag') || inp.pressed('pause')) return this.closeBag();
+    if (inp.pressed('bag') || inp.pressed('pause') || inp.pressed('back')) return this.closeBag();
     if (inp.pressed('left')) inv.moveCursor(-1, 0);
     if (inp.pressed('right')) inv.moveCursor(1, 0);
     if (inp.pressed('up')) inv.moveCursor(0, -1);
@@ -430,6 +444,7 @@ export class Game {
     p.healLeft = 0;
     if (p.hp <= 0) return this.killPlayer();
     sfx.hurt();
+    this.input.rumble(0.5, 150);
     p.invuln = PLAYER.invulnFrames;
     p.vx = (p.cx < fromX ? -1 : 1) * 2;
     p.vy = -3;
@@ -446,6 +461,7 @@ export class Game {
     this.state = 'dying';
     this.stateTimer = 0;
     sfx.die();
+    this.input.rumble(1, 500);
   }
 
   updateCamera(snap = false) {
@@ -480,7 +496,7 @@ export class Game {
     if (this.state === 'play') {
       for (let i = 0; i < 4; i++) if (inp.pressed('belt' + (i + 1))) this.useBelt(i);
     }
-    if (inp.pressed('spell') && (this.state === 'play' || this.state === 'map')) this.nextSpell();
+    if (inp.pressed('spell') && this.state === 'play') this.nextSpell();
 
     const confirm = inp.pressed('jump') || inp.pressed('start');
 
@@ -504,7 +520,7 @@ export class Game {
         return;
 
       case 'pause':
-        if (inp.pressed('pause') || inp.pressed('start')) this.state = 'play';
+        if (inp.pressed('pause') || inp.pressed('start') || inp.pressed('back')) this.state = 'play';
         else if (inp.pressed('action')) this.returnToMap(); // quit the level
         return;
 
@@ -663,7 +679,8 @@ export class Game {
     if (this.state === 'map') {
       this.map.render(ctx);
       this.drawHud(false);
-      if (this.bagOpen) drawBag(ctx, this.viewW, this.sprites, this.inventory, this.bagMsg && this.bagMsg.text, this.weapon);
+      if (this.bagOpen) drawBag(ctx, this.viewW, this.sprites, this.inventory, this.bagMsg && this.bagMsg.text, this.weapon, this.bagHelp());
+      this.drawToast();
       return;
     }
     drawBackground(ctx, this.bg, this.cam, this.viewW, this.viewH);
@@ -683,10 +700,33 @@ export class Game {
       drawText(ctx, t.text, Math.round(t.x - this.cam.x - textWidth(t.text) / 2), Math.round(t.y - this.cam.y), t.color || '#ffffff');
     }
 
-    if (this.state === 'title') return this.drawTitle();
-    this.drawHud();
-    this.drawOverlay();
-    if (this.bagOpen) drawBag(ctx, this.viewW, this.sprites, this.inventory, this.bagMsg && this.bagMsg.text, this.weapon);
+    if (this.state === 'title') {
+      this.drawTitle();
+    } else {
+      this.drawHud();
+      this.drawOverlay();
+      if (this.bagOpen) drawBag(ctx, this.viewW, this.sprites, this.inventory, this.bagMsg && this.bagMsg.text, this.weapon, this.bagHelp());
+    }
+    this.drawToast();
+  }
+
+  bagHelp() {
+    return this.input.device === 'touch' ? 'TAP 2X:MOVE  BAG:CLOSE' : this.input.fmt('{jump}:USE  {action}:MOVE  {back}:CLOSE');
+  }
+
+  drawToast() {
+    if (!this.toast) return;
+    if (--this.toast.t <= 0) {
+      this.toast = null;
+      return;
+    }
+    const text = this.toast.text;
+    const w = textWidth(text) + 12;
+    const x = Math.round((this.viewW - w) / 2);
+    const y = this.state === 'title' ? 160 : 36; // below the title text / boss bar
+    this.ctx.fillStyle = 'rgba(0,0,0,0.75)';
+    this.ctx.fillRect(x, y, w, 13);
+    drawText(this.ctx, text, x + 6, y + 4, '#80e0ff');
   }
 
   drawTiles() {
@@ -726,7 +766,7 @@ export class Game {
     if (inLevel) {
       drawOrbs(ctx, this.viewW, this.player);
       drawBelt(ctx, this.viewW, this.sprites, this.inventory);
-      drawSpell(ctx, this.viewW, SPELLS[this.spell], this.spells.length > 1, this.player.mana);
+      drawSpell(ctx, this.viewW, SPELLS[this.spell], this.spells.length > 1 ? this.input.label('spell') : null, this.player.mana);
     }
     ctx.drawImage(s.cheeseIcon, 6, 6);
     drawText(ctx, 'X' + String(this.cheese).padStart(2, '0'), 16, 7, '#fff8a0');
@@ -757,7 +797,7 @@ export class Game {
       case 'pause':
         band(66, 40);
         this.centerText('PAUSED', 72, '#ffffff', 2);
-        this.centerText('N: BACK TO MAP', 94, '#a8d8ff');
+        this.centerText(this.input.fmt('{action}: BACK TO MAP'), 94, '#a8d8ff');
         break;
       case 'clear':
         band(66, 34);
@@ -767,14 +807,14 @@ export class Game {
       case 'gameover':
         band(60, 50);
         this.centerText('GAME OVER', 68, '#ff6060', 2);
-        if (this.stateTimer > 60 && (this.frame >> 5) % 2 === 0) this.centerText('PRESS H', 92);
+        if (this.stateTimer > 60 && (this.frame >> 5) % 2 === 0) this.centerText(this.input.fmt('PRESS {jump}'), 92);
         break;
       case 'ending':
         band(50, 70);
         this.centerText('THE END...', 58, '#f8d838', 2);
         this.centerText('FOR NOW! MORE ADVENTURES', 80);
         this.centerText('COMING SOON', 90);
-        if (this.stateTimer > 60 && (this.frame >> 5) % 2 === 0) this.centerText('PRESS H', 106);
+        if (this.stateTimer > 60 && (this.frame >> 5) % 2 === 0) this.centerText(this.input.fmt('PRESS {jump}'), 106);
         break;
     }
   }
@@ -786,9 +826,11 @@ export class Game {
     this.centerText('MOUSE QUEST', 34, '#f8d838', 3);
     const m = this.sprites.mouse[(this.frame >> 4) % 2 ? 'walk1' : 'walk2'].r;
     ctx.drawImage(m, Math.round(this.viewW / 2 - 24), 58, 48, 48);
-    if ((this.frame >> 5) % 2 === 0) this.centerText('PRESS H TO START', 108, '#ffffff');
-    this.centerText('ARROWS MOVE  H JUMP  N ATTACK', 122, '#a8d8ff');
-    this.centerText('J MAGIC  K SPELL  I BAG  1-4 BELT', 132, '#a8d8ff');
-    this.centerText('FIND A WEAPON ON YOUR WAY!', 142, '#a8d8ff');
+    const inp = this.input;
+    if ((this.frame >> 5) % 2 === 0) this.centerText(inp.fmt('PRESS {jump} TO START'), 108, '#ffffff');
+    const help = inp.device === 'touch'
+      ? ['USE THE ON-SCREEN BUTTONS', 'TAP A BELT SLOT TO DRINK', 'FIND A WEAPON ON YOUR WAY!']
+      : ['{move} MOVE  {jump} JUMP  {action} ATTACK', '{magic} MAGIC  {spell} SPELL  {bag} BAG', 'BELT: {belt}'];
+    help.forEach((line, i) => this.centerText(inp.fmt(line), 122 + i * 10, '#a8d8ff'));
   }
 }
