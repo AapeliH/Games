@@ -141,6 +141,7 @@ function timberFrame(px, x, y, w, h, col = C.wood, dark = C.woodDark) {
 
 export function buildBackground(theme) {
   if (theme === 'cave') return buildMill();
+  if (theme === 'tree') return buildTree();
   return buildRuins();
 }
 
@@ -261,6 +262,71 @@ function buildMill() {
   return { sky: '#100c1c', layers: [{ factor: 0.3, canvas: wall }, { factor: 0.6, canvas: front }] };
 }
 
+// The big tree at night (tall level): far forest trunks and the great trunk
+// itself, both repeating upwards so climbing feels like climbing.
+const TALL = 256; // height of the vertically repeating layers
+
+function buildTree() {
+  const far = layer((px, ctx) => {
+    let s = 5;
+    const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    // distant trunks, full height so they repeat seamlessly
+    for (const [x, w] of [[20, 14], [96, 10], [170, 18], [260, 12], [330, 16], [420, 11], [480, 14]]) {
+      px(x, 0, '#101c1c', w, TALL);
+      px(x + 2, 0, '#14231f', 2, TALL);
+      for (let y = 20 + (x % 50); y < TALL; y += 90) { // side branches with leaf clumps
+        const dir = (x + y) % 2 ? 1 : -1;
+        for (let i = 0; i < 26; i++) px(x + w / 2 + dir * i, y - i / 3, '#101c1c', 2, 3);
+        glowLeaves(px, x + w / 2 + dir * 30, y - 10, rnd);
+      }
+    }
+    for (let i = 0; i < 40; i++) px(Math.floor(rnd() * PERIOD), Math.floor(rnd() * TALL), rnd() < 0.5 ? '#d8ff90' : '#58e0d0'); // fireflies
+  }, TALL);
+
+  const trunk = layer((px, ctx) => {
+    // the great trunk: wide bark columns with grain, knot holes and moss
+    const x0 = 96, x1 = 416;
+    px(x0 - 4, 0, '#0c0a08', x1 - x0 + 8, TALL);
+    for (let x = x0; x < x1; x += 4) {
+      const shade = (x * 7) % 3 === 0 ? '#2a1e16' : (x * 5) % 4 === 0 ? '#1c140e' : '#241a12';
+      px(x, 0, shade, 4, TALL);
+      px(x + 3, 0, '#140e0a', 1, TALL);
+    }
+    for (const [hx, hy] of [[150, 40], [330, 120], [220, 200]]) { // hollows with a glow inside
+      glow(ctx, hx + 7, hy + 9, 20, '#58e0d0');
+      px(hx, hy, '#0c0a08', 14, 18);
+      px(hx + 2, hy + 2, '#081414', 10, 14);
+      px(hx + 4, hy + 8, '#58e0d0', 2, 2);
+      px(hx + 8, hy + 10, '#58e0d0', 2, 2);
+    }
+    for (let y = 0; y < TALL; y += 32) { // moss and hanging vines on the bark
+      const vx = x0 + ((y * 37) % (x1 - x0));
+      for (let i = 0; i < 22; i++) px(vx + Math.round(Math.sin(i / 3) * 2), y + i, i % 5 === 0 ? '#4e9a48' : '#2e6a3a', 2, 1);
+    }
+    for (const [mx, my] of [[120, 90], [380, 30], [300, 230]]) { // glowing mushrooms on the bark
+      glow(ctx, mx + 3, my, 12, '#b080f0');
+      px(mx, my, '#7848c0', 7, 3);
+      px(mx + 1, my - 1, '#b080f0', 5, 1);
+      px(mx + 3, my + 3, '#e8dcc0', 1, 3);
+    }
+  }, TALL);
+
+  return {
+    sky: '#0a1214',
+    layers: [
+      { factor: 0.1, factorY: 0.08, canvas: far },
+      { factor: 0.25, factorY: 0.3, canvas: trunk },
+    ],
+  };
+}
+
+function glowLeaves(px, cx, cy, rnd) {
+  for (let i = 0; i < 18; i++) {
+    const a = rnd() * Math.PI * 2, r = rnd() * 9;
+    px(cx + Math.cos(a) * r, cy + Math.sin(a) * r * 0.6, rnd() < 0.3 ? '#1e3a2a' : '#142a20', 3, 2);
+  }
+}
+
 const mod = (a, n) => ((a % n) + n) % n;
 
 export function drawBackground(ctx, bg, cam, viewW, viewH) {
@@ -272,6 +338,16 @@ export function drawBackground(ctx, bg, cam, viewW, viewH) {
   }
   for (const l of bg.layers) {
     const off = Math.round(mod(cam.x * l.factor, PERIOD));
+    if (l.factorY !== undefined) {
+      // repeats upwards too (tall levels)
+      const h = l.canvas.height;
+      const offY = Math.round(mod(cam.y * l.factorY, h));
+      for (let y = -offY; y < viewH; y += h) {
+        ctx.drawImage(l.canvas, -off, y);
+        ctx.drawImage(l.canvas, PERIOD - off, y);
+      }
+      continue;
+    }
     ctx.drawImage(l.canvas, -off, 0);
     ctx.drawImage(l.canvas, PERIOD - off, 0);
   }

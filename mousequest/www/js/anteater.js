@@ -204,7 +204,7 @@ class Shockwave {
     const front = this.dir > 0 ? this.x + this.w : this.x;
     const tx = Math.floor(front / TILE);
     const ty = Math.floor((this.y + this.h - 1) / TILE);
-    if (this.left <= 0 || level.isSolid(tx, ty) || !level.isSolid(tx, ty + 1)) this.dead = true;
+    if (this.left <= 0 || level.isSolid(tx, ty) || !level.isFloor(tx, ty + 1)) this.dead = true;
   }
   draw(ctx, cam, frame) {
     const sx = Math.round(this.x - cam.x);
@@ -228,19 +228,20 @@ const STAND = { w: 20, h: 38, ox: 20 }; // hitbox standing up
 const DOWN_MODES = new Set(['sniff', 'tongue', 'tired']); // on all fours
 
 export class AnteaterBoss extends Enemy {
-  constructor(tx, ty) {
+  // opts lets a level use a tougher version: { id, name, hp, drops }
+  constructor(tx, ty, opts = {}) {
     super(tx * TILE - 2, (ty + 1) * TILE - STAND.h, STAND.w, STAND.h);
-    this.id = 'grubsnout';
-    this.name = 'GRUBSNOUT THE ANTEATER';
+    this.id = opts.id || 'grubsnout';
+    this.name = opts.name || 'GRUBSNOUT THE ANTEATER';
     this.boss = true;
-    this.hp = this.maxHp = 100;
+    this.hp = this.maxHp = opts.hp || 100;
     this.damage = 15;       // body contact and tongue
     this.waveDamage = 10;
     this.stompDamage = 10;
     this.score = 8000;
     this.knockback = false;
     this.hurtFrames = 24;
-    this.drops = ['manaFlask', 'manaPotion'];
+    this.drops = opts.drops !== undefined ? opts.drops : ['manaFlask', 'manaPotion'];
     this.mode = 'walk';
     this.t = 0;
     this.dir = -1;
@@ -440,3 +441,96 @@ export class AnteaterBoss extends Enemy {
     }
   }
 }
+
+// ------------------------------------------------------------------ the chase (level 4)
+
+// Grubsnout climbing the big tree after the mouse. It rises at a steady pace
+// (a little faster over time); if it reaches the mouse, the mouse is caught.
+// When the mouse is close above, it flicks its tongue straight up.
+// It never falls far behind: it stays within ~1.3 screens of the mouse.
+export class ClimbingAnteater {
+  constructor(cx, y) {
+    this.w = 24;
+    this.h = 40;
+    this.x = cx - this.w / 2;
+    this.y = y;
+    this.t = 0;
+    this.speed = 0.4;
+    this.tongue = 0;       // frames left of an upward tongue flick
+    this.tongueCool = 90;
+    this.tongueLen = 0;
+    this.damage = 15;
+    this.climbing = true;  // false while it is not moving (intro)
+  }
+
+  get cx() { return this.x + this.w / 2; }
+
+  update(game, rising = true) {
+    this.t++;
+    const p = game.player;
+    if (rising) {
+      this.speed = Math.min(0.62, 0.4 + this.t / 18000);
+      this.y -= this.speed;
+      const maxGap = VIEW_GAP;
+      if (this.y - p.y > maxGap) this.y = p.y + maxGap;
+      const dx = p.cx - this.cx;
+      this.x += Math.max(-0.6, Math.min(0.6, dx * 0.02));
+      this.x = Math.max(0, Math.min(game.level.pixelW - this.w, this.x));
+    }
+
+    // tongue flick upward when the mouse is close above
+    if (this.tongueCool > 0) this.tongueCool--;
+    const above = this.y - (p.y + p.h);
+    if (this.tongue === 0 && this.tongueCool === 0 && above > 0 && above < 80 && Math.abs(p.cx - this.cx) < 28) {
+      this.tongue = 34;
+      sfx.stab();
+    }
+    if (this.tongue > 0) {
+      this.tongue--;
+      const t = 34 - this.tongue;
+      this.tongueLen = t < 10 ? t * 7 : t < 20 ? 70 : Math.max(0, 70 - (t - 20) * 5);
+      if (this.tongue === 0) this.tongueCool = 120;
+    }
+  }
+
+  // The part that catches the mouse (head and arms)
+  catchBox() {
+    return { x: this.x - 4, y: this.y, w: this.w + 8, h: 18 };
+  }
+
+  attackBox() {
+    if (this.tongue <= 0 || this.tongueLen < 4) return null;
+    return { x: this.cx - 2, y: this.y - this.tongueLen, w: 4, h: this.tongueLen, damage: this.damage };
+  }
+
+  draw(ctx, game) {
+    const cam = game.cam;
+    const set = game.sprites.anteater.rear;
+    const img = (this.t >> 4) % 2 ? set.r : set.l; // arms reaching up, left / right
+    const sx = Math.round(this.cx - SW / 2 - cam.x);
+    const sy = Math.round(this.y - 4 - cam.y);
+    if (this.tongue > 0 && this.tongueLen > 0) {
+      ctx.fillStyle = K;
+      ctx.fillRect(Math.round(this.cx - 2 - cam.x), Math.round(this.y - this.tongueLen - cam.y), 4, this.tongueLen + 20);
+      ctx.fillStyle = TONGUE;
+      ctx.fillRect(Math.round(this.cx - 1 - cam.x), Math.round(this.y - this.tongueLen + 1 - cam.y), 2, this.tongueLen + 18);
+    }
+    ctx.drawImage(img, sx, sy);
+    // below the screen: a warning arrow showing how close it is
+    const screenY = this.y - cam.y;
+    if (screenY > game.viewH - 6) {
+      const close = screenY < game.viewH + 60;
+      if (!close || (game.frame >> 3) % 2) {
+        const ax = Math.max(8, Math.min(game.viewW - 16, Math.round(this.cx - cam.x) - 4));
+        const ay = game.viewH - 46;
+        ctx.fillStyle = K;
+        ctx.fillRect(ax - 1, ay - 1, 10, 10);
+        ctx.fillStyle = close ? '#ff5050' : '#f8d838';
+        ctx.fillRect(ax + 3, ay, 2, 5);
+        ctx.fillRect(ax + 3, ay + 6, 2, 2);
+      }
+    }
+  }
+}
+
+const VIEW_GAP = 250; // how far below the mouse it may fall behind, in pixels

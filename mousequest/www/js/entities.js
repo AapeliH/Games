@@ -97,6 +97,87 @@ export class Beetle extends Enemy {
   }
 }
 
+// Forest ant: scurries along branches, turns at edges and walls. Quicker than
+// a beetle; some are 'fast' (map char 'a' always spawns a normal one).
+export class Ant extends Enemy {
+  constructor(tx, ty, speed = 0.7) {
+    super(tx * TILE + 2, ty * TILE + TILE - 7, 12, 7);
+    this.dir = (tx + ty) % 2 ? 1 : -1;
+    this.speed = speed;
+    this.score = 120;
+    this.loot = 'ant';
+  }
+
+  update(game) {
+    if (!this.checkAwake(game)) return;
+    if (this.hurtTimer > 0) this.hurtTimer--;
+    else this.vx = this.dir * this.speed;
+    this.vy = Math.min(this.vy + PHYS.gravity, PHYS.maxFall);
+    this.move(game.level);
+    if (this.hitWall) this.dir = -this.hitWall;
+    if (this.onGround && this.hurtTimer === 0) {
+      const aheadX = this.dir > 0 ? this.x + this.w + 1 : this.x - 1;
+      if (!game.level.isFloor(Math.floor(aheadX / TILE), Math.floor((this.y + this.h + 1) / TILE))) this.dir = -this.dir;
+    }
+    if (this.y > game.level.pixelH + 32) this.dead = true;
+  }
+
+  draw(ctx, game) {
+    if (this.hurtTimer > 0 && this.hurtTimer % 4 < 2) return;
+    const f = (game.frame >> 2) % 2 ? 'ant2' : 'ant1';
+    drawAt(ctx, game.sprites[f][this.dir > 0 ? 'r' : 'l'], this.x - 2, this.y + this.h - 9, game.cam);
+  }
+}
+
+// Jump pad (map char 'J'): a bouncy mushroom. Land on it to be launched high.
+export class JumpPad extends Entity {
+  constructor(tx, ty) {
+    super(tx * TILE + 1, ty * TILE + 8, 14, 8);
+    this.squash = 0;
+  }
+
+  update(game) {
+    if (this.squash > 0) this.squash--;
+    const p = game.player;
+    if (p.vy > 0 && !p.climbing && overlap(p, this) && p.y + p.h - p.vy <= this.y + 4) {
+      p.y = this.y - p.h;
+      p.bounce(-8.6); // about 8 tiles up
+      this.squash = 12;
+      sfx.jump();
+      sfx.stomp();
+    }
+  }
+
+  draw(ctx, game) {
+    const sx = Math.round(this.x - game.cam.x);
+    const sy = Math.round(this.y - game.cam.y);
+    const sq = this.squash > 6 ? 3 : this.squash > 0 ? 1 : 0;
+    // stem
+    ctx.fillStyle = '#101018';
+    ctx.fillRect(sx + 4, sy + 3, 6, 5);
+    ctx.fillStyle = '#e8dcc0';
+    ctx.fillRect(sx + 5, sy + 4, 4, 4);
+    // cap (flattens when squashed)
+    const capY = sy - 2 + sq;
+    ctx.fillStyle = '#101018';
+    ctx.fillRect(sx - 1, capY, 16, 7 - sq);
+    ctx.fillRect(sx + 1, capY - 1, 12, 1);
+    ctx.fillStyle = '#c83070';
+    ctx.fillRect(sx, capY + 1, 14, 5 - sq);
+    ctx.fillStyle = '#f06aa0';
+    ctx.fillRect(sx + 1, capY + 1, 10, 1);
+    ctx.fillStyle = '#ffe0f0';
+    ctx.fillRect(sx + 3, capY + 2, 2, 2 - (sq > 1 ? 1 : 0));
+    ctx.fillRect(sx + 9, capY + 2, 2, 1);
+    // up arrow hint
+    if (!sq && (game.frame >> 4) % 2) {
+      ctx.fillStyle = '#ffe890';
+      ctx.fillRect(sx + 6, sy - 8, 2, 3);
+      ctx.fillRect(sx + 5, sy - 7, 4, 1);
+    }
+  }
+}
+
 export class Bat extends Enemy {
   constructor(tx, ty) {
     super(tx * TILE + 2, ty * TILE + 4, 12, 8);

@@ -3,11 +3,13 @@
 //   What N does depends on the weapon in hand (WEAPONS in items.js):
 //   unarmed it's an ear spin that hits both sides; a stabbing weapon (needle,
 //   stick) thrusts forward, and Down in the air becomes a downthrust.
+//   Up / Down on a ladder climbs it; H jumps off.
 
 import { Entity } from './entity.js';
-import { PHYS, PLAYER } from './config.js';
+import { PHYS, PLAYER, TILE } from './config.js';
 import { WEAPONS } from './items.js';
 import { sfx } from './audio.js';
+import { flipH } from './gfx.js';
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
@@ -30,6 +32,84 @@ export class Player extends Entity {
     this.knock = 0;       // frames of knockback where input is ignored
     this.downthrust = false;
     this.walkT = 0;
+    this.climbing = false; // on a ladder
+    this.climbT = 0;
+    this.bounced = false;  // launched by a jump pad: releasing H doesn't cut the rise
+  }
+
+  // Ladder under the point (px, py)?
+  ladderAt(level, px, py) {
+    return level.isLadder(Math.floor(px / TILE), Math.floor(py / TILE));
+  }
+
+  // Launch upwards (jump pads)
+  bounce(vy) {
+    this.vy = vy;
+    this.bounced = true;
+    this.climbing = false;
+    this.onGround = false;
+  }
+
+  // Climbing a ladder: no gravity, Up / Down move, H jumps off.
+  // Returns true while climbing (the normal movement is skipped).
+  updateLadder(game) {
+    const inp = game.input;
+    const L = game.level;
+    const up = inp.held('up');
+    const down = inp.held('down');
+    const feet = this.y + this.h;
+
+    if (!this.climbing) {
+      const onLadder = this.ladderAt(L, this.cx, this.cy) || this.ladderAt(L, this.cx, feet - 1);
+      const ladderBelow = this.onGround && this.ladderAt(L, this.cx, feet + 1);
+      if ((up && onLadder && this.knock === 0) || (down && ladderBelow)) {
+        this.climbing = true;
+        if (down && ladderBelow) this.y += 2; // step down into the ladder
+      } else {
+        return false;
+      }
+    }
+
+    // snap to the middle of the ladder column
+    const col = Math.floor(this.cx / TILE);
+    this.x = col * TILE + (TILE - this.w) / 2;
+    this.vx = 0;
+    this.attack = 0;
+    this.vy = (down ? 1 : 0) * 1.3 - (up ? 1 : 0) * 1.3;
+    if (this.vy) this.climbT++;
+
+    if (game.input.pressed('jump')) {
+      // jump off sideways (or straight up)
+      const dir = (inp.held('right') ? 1 : 0) - (inp.held('left') ? 1 : 0);
+      this.climbing = false;
+      this.vy = PHYS.jumpVel * 0.85;
+      this.vx = dir * PHYS.maxWalk;
+      if (dir) this.facing = dir;
+      sfx.jump();
+      return false;
+    }
+
+    this.dropThrough = true;
+    this.move(L);
+    this.dropThrough = false;
+    const feetNow = this.y + this.h;
+    if (!this.ladderAt(L, this.cx, feetNow - 1)) {
+      if (this.vy < 0) {
+        // climbed out at the top: stand on the ladder's top tile
+        this.y = Math.round(feetNow / TILE) * TILE - this.h;
+        this.onGround = true;
+      } else if (this.vy > 0 && L.isFloor(Math.floor(this.cx / TILE), Math.floor((feetNow - 1) / TILE))) {
+        // climbed down onto a floor (one-way branches included): stand on it
+        this.y = Math.floor((feetNow - 1) / TILE) * TILE - this.h;
+        this.onGround = true;
+      }
+      this.climbing = false;
+      this.vy = 0;
+    } else if (this.onGround && down) {
+      this.climbing = false; // reached the floor at the bottom
+    }
+    if (this.invuln > 0) this.invuln--;
+    return true;
   }
 
   update(game) {
@@ -37,6 +117,7 @@ export class Player extends Entity {
     const P = PHYS;
     const dir = (inp.held('right') ? 1 : 0) - (inp.held('left') ? 1 : 0);
     const attacking = this.attack > 0;
+    if (this.updateLadder(game)) return;
 
     // --- horizontal movement ---
     if (this.knock > 0) {
@@ -60,7 +141,8 @@ export class Player extends Entity {
       this.coyote = 0;
       sfx.jump();
     }
-    if (!inp.held('jump') && this.vy < P.jumpCut) this.vy = P.jumpCut;
+    if (this.vy >= 0) this.bounced = false;
+    if (!inp.held('jump') && this.vy < P.jumpCut && !this.bounced) this.vy = P.jumpCut;
     this.vy = Math.min(this.vy + P.gravity, P.maxFall);
 
     // --- attack: depends on the weapon in hand ---
@@ -133,6 +215,7 @@ export class Player extends Entity {
   }
 
   frameName() {
+    if (this.climbing) return 'climb';
     if (this.attack > 0) return this.onGround ? 'attack' : 'attackAir';
     if (this.downthrust) return 'down';
     if (!this.onGround) return 'jump';
@@ -166,6 +249,13 @@ export class Player extends Entity {
     }
 
     const frame = forceFrame || this.frameName();
+    if (frame === 'climb') {
+      // seen from behind, swaying as it climbs
+      const sway = (this.climbT >> 3) % 2;
+      const back = game.sprites.mouseBack;
+      ctx.drawImage(sway ? (game.sprites.mouseBackFlip ||= flipH(back)) : back, sx, sy);
+      return;
+    }
     ctx.drawImage(game.sprites.mouse[frame][this.facing > 0 ? 'r' : 'l'], sx, sy);
 
     if (this.attack > 0 && !forceFrame) {
