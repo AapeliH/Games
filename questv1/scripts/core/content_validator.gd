@@ -36,6 +36,7 @@ static func validate() -> Array[String]:
 		_validate_one(path, errors)
 	_validate_attack_files(errors)
 	_validate_enemy_files(errors)
+	_validate_item_files(errors)
 	return errors
 
 
@@ -136,6 +137,83 @@ static func _validate_spawn_config(path: String, config: EnemySpawnConfig, error
 	for i: int in config.positions.size():
 		if config.positions[i].y == 0.0:
 			errors.append("%s: positions[%d] is at y=0 (likely unfilled)" % [path, i])
+
+
+## M4 (LOOT_AND_ECONOMY.md §13): every .tres under data/items/ must be a sane
+## ItemDefinition or LoadoutPreset. Items: unique non-empty id, weapons/spells
+## reference a real AttackDefinition, armor has sane defense/block, consumables
+## have positive effect and stack cap. Loadout presets reference real item ids.
+static func _validate_item_files(errors: Array[String]) -> void:
+	var dir := "res://data/items"
+	if not DirAccess.dir_exists_absolute(dir):
+		errors.append("%s: missing items directory" % dir)
+		return
+	var seen_ids: Dictionary = {}
+	for file_name: String in DirAccess.get_files_at(dir):
+		if not file_name.ends_with(".tres"):
+			continue
+		var path := dir.path_join(file_name)
+		var res: Resource = load(path)
+		if res == null:
+			errors.append("%s: failed to load" % path)
+			continue
+		if res is ItemDefinition:
+			_validate_item_definition(path, res as ItemDefinition, seen_ids, errors)
+		elif res is LoadoutPreset:
+			_validate_loadout_preset(path, res as LoadoutPreset, errors)
+		else:
+			errors.append("%s: neither ItemDefinition nor LoadoutPreset" % path)
+
+
+static func _validate_item_definition(path: String, item: ItemDefinition, seen_ids: Dictionary, errors: Array[String]) -> void:
+	if item.id.is_empty():
+		errors.append("%s: field 'id' is empty" % path)
+	elif seen_ids.has(item.id):
+		errors.append("%s: duplicate item id '%s' (also in %s)" % [path, item.id, seen_ids[item.id]])
+	else:
+		seen_ids[item.id] = path
+	if item.display_name.is_empty():
+		errors.append("%s: field 'display_name' is empty" % path)
+	if item.base_value < 0:
+		errors.append("%s: field 'base_value' '%d' must be >= 0" % [path, item.base_value])
+	if item.level_req < 1:
+		errors.append("%s: field 'level_req' '%d' must be >= 1" % [path, item.level_req])
+	match item.category:
+		ItemDefinition.Category.WEAPON, ItemDefinition.Category.SPELL:
+			if item.attack == null:
+				errors.append("%s: field 'attack' is null (required for weapons/spells)" % path)
+			elif item.attack.id.is_empty():
+				errors.append("%s: referenced attack has no id" % path)
+		ItemDefinition.Category.ARMOR:
+			if item.defense < 0:
+				errors.append("%s: field 'defense' '%d' must be >= 0" % [path, item.defense])
+			if item.block_reduction_pct < 0.0 or item.block_reduction_pct > 1.0:
+				errors.append("%s: field 'block_reduction_pct' '%s' must be within 0..1" % [path, item.block_reduction_pct])
+		ItemDefinition.Category.CONSUMABLE:
+			if item.effect_value <= 0:
+				errors.append("%s: field 'effect_value' '%d' must be > 0 for consumables" % [path, item.effect_value])
+			if item.stack_max < 1:
+				errors.append("%s: field 'stack_max' '%d' must be >= 1" % [path, item.stack_max])
+
+
+static func _validate_loadout_preset(path: String, preset: LoadoutPreset, errors: Array[String]) -> void:
+	if preset.id.is_empty():
+		errors.append("%s: field 'id' is empty" % path)
+	if preset.item_ids.size() != preset.item_counts.size():
+		errors.append("%s: item_ids and item_counts sizes differ" % path)
+	var dir := "res://data/items"
+	var valid_ids: Dictionary = {}
+	for file_name: String in DirAccess.get_files_at(dir):
+		if not file_name.ends_with(".tres"):
+			continue
+		var res: Resource = load(dir.path_join(file_name))
+		if res is ItemDefinition:
+			valid_ids[(res as ItemDefinition).id] = true
+	for item_id: String in [preset.attack_1_id, preset.attack_2_id, preset.armor_id] + preset.item_ids:
+		if item_id.is_empty():
+			continue
+		if not valid_ids.has(item_id):
+			errors.append("%s: references unknown item id '%s'" % [path, item_id])
 
 
 static func _validate_one(path: String, errors: Array[String]) -> void:

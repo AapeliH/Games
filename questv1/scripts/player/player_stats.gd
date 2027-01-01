@@ -123,3 +123,20 @@ func restore_all() -> void:
 	mana = max_mana()
 	health_changed.emit(health, max_health())
 	mana_changed.emit(mana, max_mana())
+
+
+## Restores health up to the current max (health potions, M4).
+func heal(amount: float) -> void:
+	if amount <= 0.0:
+		return
+	health = minf(max_health(), health + amount)
+	health_changed.emit(health, max_health())
+
+
+## Restores mana up to the current max (mana potions, M4).
+func restore_mana(amount: float) -> void:
+	if amount <= 0.0:
+		return
+	mana = minf(max_mana(), mana + amount)
+	_time_since_spend = 0.0
+	mana_changed.emit(mana, max_mana())

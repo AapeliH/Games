@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="AttackDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/items/attack_definition.gd" id="1_ad"]
+
+[resource]
+script = ExtResource("1_ad")
+id = "quick_shot"
+display_name = "Quick Shot"
+category = 0
+effect_type = 1
+base_damage = 6
+cooldown = 0.6
+mana_cost = 0
+startup = 0.08
+active = 0.08
+recovery = 0.15
+projectile_speed = 320.0
+projectile_lifetime = 1.0
+knockback_x = 60.0
+knockback_y = -30.0
+hitstun_duration = 0.12
+blockable = true
+multi_hit = 0
