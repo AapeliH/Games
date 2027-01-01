@@ -35,6 +35,7 @@ static func validate() -> Array[String]:
 	for path: String in REQUIRED_RESOURCES:
 		_validate_one(path, errors)
 	_validate_attack_files(errors)
+	_validate_enemy_files(errors)
 	return errors
 
 
@@ -73,6 +74,68 @@ static func _validate_attack_files(errors: Array[String]) -> void:
 			errors.append("%s: PHYSICAL attack must have mana_cost 0 (got %d)" % [path, attack.mana_cost])
 		if attack.category == AttackDefinition.Category.SPELL and attack.mana_cost <= 0:
 			errors.append("%s: SPELL attack must have mana_cost > 0 (got %d)" % [path, attack.mana_cost])
+
+
+## M3: every .tres under data/enemies/ must be a sane EnemyDefinition or
+## EnemySpawnConfig. Definitions: unique non-empty id, positive stats,
+## non-null attack. Spawn configs: valid scene_id and non-null definition.
+static func _validate_enemy_files(errors: Array[String]) -> void:
+	var dir := "res://data/enemies"
+	if not DirAccess.dir_exists_absolute(dir):
+		errors.append("%s: missing enemies directory" % dir)
+		return
+	var seen_ids: Dictionary = {}
+	for file_name: String in DirAccess.get_files_at(dir):
+		if not file_name.ends_with(".tres"):
+			continue
+		var path := dir.path_join(file_name)
+		var res: Resource = load(path)
+		if res == null:
+			errors.append("%s: failed to load" % path)
+			continue
+		if res is EnemyDefinition:
+			_validate_enemy_definition(path, res as EnemyDefinition, seen_ids, errors)
+		elif res is EnemySpawnConfig:
+			_validate_spawn_config(path, res as EnemySpawnConfig, errors)
+		else:
+			errors.append("%s: neither EnemyDefinition nor EnemySpawnConfig" % path)
+
+
+static func _validate_enemy_definition(path: String, def: EnemyDefinition, seen_ids: Dictionary, errors: Array[String]) -> void:
+	if def.id.is_empty():
+		errors.append("%s: field 'id' is empty" % path)
+	elif seen_ids.has(def.id):
+		errors.append("%s: duplicate enemy id '%s' (also in %s)" % [path, def.id, seen_ids[def.id]])
+	else:
+		seen_ids[def.id] = path
+	if def.display_name.is_empty():
+		errors.append("%s: field 'display_name' is empty" % path)
+	if def.max_health <= 0:
+		errors.append("%s: field 'max_health' '%d' must be > 0" % [path, def.max_health])
+	if def.xp_reward < 0:
+		errors.append("%s: field 'xp_reward' '%d' must be >= 0" % [path, def.xp_reward])
+	if def.move_speed <= 0.0:
+		errors.append("%s: field 'move_speed' '%s' must be > 0" % [path, def.move_speed])
+	if def.wander_speed_fraction < 0.0 or def.wander_speed_fraction > 1.0:
+		errors.append("%s: field 'wander_speed_fraction' '%s' must be within 0..1" % [path, def.wander_speed_fraction])
+	if def.aggro_radius <= 0.0 or def.attack_range <= 0.0:
+		errors.append("%s: aggro_radius/attack_range must be > 0" % path)
+	if def.telegraph_duration < 0.0:
+		errors.append("%s: field 'telegraph_duration' must be >= 0" % path)
+	if def.attack_cooldown < 0.0:
+		errors.append("%s: field 'attack_cooldown' must be >= 0" % path)
+	if def.attack == null:
+		errors.append("%s: field 'attack' is null (required)" % path)
+
+
+static func _validate_spawn_config(path: String, config: EnemySpawnConfig, errors: Array[String]) -> void:
+	if config.scene_id.is_empty():
+		errors.append("%s: field 'scene_id' is empty" % path)
+	if config.definition == null:
+		errors.append("%s: field 'definition' is null" % path)
+	for i: int in config.positions.size():
+		if config.positions[i].y == 0.0:
+			errors.append("%s: positions[%d] is at y=0 (likely unfilled)" % [path, i])
 
 
 static func _validate_one(path: String, errors: Array[String]) -> void:

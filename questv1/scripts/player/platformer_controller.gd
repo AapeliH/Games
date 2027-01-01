@@ -11,6 +11,9 @@ var facing: int = 1
 ## Hitstun lockout: when false, movement and jump input are ignored
 ## (M2 hit reactions). Enemies (M3) use the same flag.
 var input_enabled: bool = true
+## Run-speed scale (1.0 normally). The M3 BlockController drops this to
+## block_move_speed_multiplier (0.40) while blocking.
+var speed_multiplier: float = 1.0
 
 var _coyote_timer: float = 0.0
 var _buffer_timer: float = 0.0
@@ -50,7 +53,7 @@ func _handle_run() -> void:
 		direction = 0.0
 	if direction != 0.0:
 		facing = 1 if direction > 0.0 else -1
-	velocity.x = direction * balance.move_speed
+	velocity.x = direction * balance.move_speed * speed_multiplier
 
 
 func _handle_jump() -> void:
