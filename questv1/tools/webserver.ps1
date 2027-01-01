@@ -35,6 +35,9 @@ while ($listener.IsListening) {
 			$ext = [System.IO.Path]::GetExtension($file).ToLowerInvariant()
 			if ($types.ContainsKey($ext)) { $ctx.Response.ContentType = $types[$ext] }
 			else { $ctx.Response.ContentType = "application/octet-stream" }
+			# Dev server: never let the browser cache stale builds.
+			$ctx.Response.Headers["Cache-Control"] = "no-store, must-revalidate"
+			$ctx.Response.Headers["Pragma"] = "no-cache"
 			$ctx.Response.ContentLength64 = $bytes.Length
 			if ($ctx.Request.HttpMethod -ne "HEAD") {
 				$ctx.Response.OutputStream.Write($bytes, 0, $bytes.Length)
