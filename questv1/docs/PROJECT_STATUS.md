@@ -35,7 +35,7 @@ The project has a concrete vertical slice definition:
 
 Implemented and verified headlessly (Godot 4.8-stable, compatibility renderer):
 
-- Godot project: `project.godot` (640×360 viewport, stretch `viewport`/`keep`, nearest filtering, pixel snap, input map with controller-first bindings and desktop keyboard fallbacks for testing only).
+- Godot project: `project.godot` (1280×720 viewport, stretch `viewport`/`keep`, nearest filtering, pixel snap, input map with controller-first bindings and desktop keyboard fallbacks for testing only).
 - Folder structure per `ARCHITECTURE.md`, placeholder scripts for all subsystems.
 - Boot scene (`scenes/boot/boot.tscn` + `scripts/core/boot.gd`): runs the content validator, checks autoloads, RNG determinism smoke check; exits nonzero on failure.
 - Autoloads (3, kept minimal):
@@ -216,7 +216,7 @@ Current design/development documents:
 
 ### Resolution and presentation
 
-- Base resolution: **640×360**.
+- Base resolution: **1280×720** (raised from 640×360 on 2027-01-01 at the user's request for higher-fidelity art: world/sprite scale ×4, screen-space UI ×2).
 - Integer scaling.
 - Nearest-neighbour filtering.
 - Pixel snap enabled.
@@ -632,7 +632,7 @@ These assumptions are safe for the current vertical slice and should be recorded
 14. No skill tree is implemented in v1.
 15. Raspberry Pi is not an active target yet.
 16. Magic item affix-count weights (1/2/3 affixes → 50/35/15) are a proposed placeholder; the docs confirm 1–3 affixes but no weights.
-17. Player movement constants (move speed 120 px/s, jump −300, gravity 900) are proposed placeholders until M1 feel-testing.
+17. Player movement constants (move speed 480 px/s, jump −1200, gravity 3600 — world scale ×4) are proposed placeholders until M1 feel-testing.
 18. Keyboard fallbacks in the input map are desktop-testing conveniences only; controller bindings are authoritative.
 19. `GameRng` default seed is fixed (0x5EED3210) until a seed selection feature is designed.
 
@@ -646,7 +646,7 @@ M0 checklist (done):
 
 - [x] Godot 4 project.
 - [x] Folder structure.
-- [x] 640×360 viewport setup.
+- [x] 640×360 viewport setup (historical; base resolution later raised to 1280×720).
 - [x] Input Map.
 - [x] Boot scene.
 - [x] Scene router.

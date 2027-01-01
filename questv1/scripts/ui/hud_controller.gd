@@ -5,12 +5,12 @@
 class_name HudController
 extends CanvasLayer
 
-const BAR_WIDTH := 190.0
-const BAR_HEIGHT := 14.0
-const ROW_MARGIN := 6.0
-const EDGE_MARGIN := 12.0
-const SLOT_SIZE := 24.0
-const SLOT_GAP := 4.0
+const BAR_WIDTH := 380.0
+const BAR_HEIGHT := 28.0
+const ROW_MARGIN := 12.0
+const EDGE_MARGIN := 24.0
+const SLOT_SIZE := 48.0
+const SLOT_GAP := 8.0
 
 const COLOR_HEALTH := Color(0.78, 0.18, 0.18)
 const COLOR_MANA := Color(0.22, 0.42, 0.85)
@@ -115,7 +115,7 @@ func _make_frame() -> Panel:
 	var style := StyleBoxFlat.new()
 	style.bg_color = COLOR_FRAME
 	style.border_color = Color(0.5, 0.5, 0.55)
-	style.set_border_width_all(1)
+	style.set_border_width_all(2)
 	panel.add_theme_stylebox_override("panel", style)
 	return panel
 
@@ -141,19 +141,19 @@ func _layout() -> void:
 		panel.position = Vector2(slots_x + float(i) * (SLOT_SIZE + SLOT_GAP), h - ROW_MARGIN - SLOT_SIZE)
 		panel.size = Vector2(SLOT_SIZE, SLOT_SIZE)
 		var icon: ColorRect = entry["icon"]
-		icon.position = Vector2(3, 3)
-		icon.size = Vector2(SLOT_SIZE - 6, SLOT_SIZE - 6)
+		icon.position = Vector2(6, 6)
+		icon.size = Vector2(SLOT_SIZE - 12, SLOT_SIZE - 12)
 		var count: Label = entry["count"]
-		count.position = Vector2(-SLOT_SIZE + 2, SLOT_SIZE - 14.0)
-		count.size = Vector2(SLOT_SIZE + 10, 12.0)
+		count.position = Vector2(-SLOT_SIZE + 4, SLOT_SIZE - 28.0)
+		count.size = Vector2(SLOT_SIZE + 20, 24.0)
 		var highlight: Panel = entry["highlight"]
 		var hs := StyleBoxFlat.new()
 		hs.bg_color = Color(0, 0, 0, 0)
 		hs.border_color = COLOR_SELECTED
-		hs.set_border_width_all(2)
+		hs.set_border_width_all(4)
 		highlight.add_theme_stylebox_override("panel", hs)
-		highlight.position = Vector2(-2, -2)
-		highlight.size = Vector2(SLOT_SIZE + 4, SLOT_SIZE + 4)
+		highlight.position = Vector2(-4, -4)
+		highlight.size = Vector2(SLOT_SIZE + 8, SLOT_SIZE + 8)
 	# Keep fills sized after a resize.
 	if stats != null:
 		_refresh_health(stats.health, stats.max_health())
@@ -174,8 +174,8 @@ func _refresh_health(current: float, maximum: float) -> void:
 	if _health_fill == null:
 		return
 	var ratio := 0.0 if maximum <= 0.0 else clampf(current / maximum, 0.0, 1.0)
-	_health_fill.position = Vector2(1, 1)
-	_health_fill.size = Vector2((BAR_WIDTH - 2.0) * ratio, BAR_HEIGHT - 2.0)
+	_health_fill.position = Vector2(2, 2)
+	_health_fill.size = Vector2((BAR_WIDTH - 4.0) * ratio, BAR_HEIGHT - 4.0)
 
 
 ## Mana fills from the outer right edge inward: right-anchored fill.
@@ -183,9 +183,9 @@ func _refresh_mana(current: float, maximum: float) -> void:
 	if _mana_fill == null:
 		return
 	var ratio := 0.0 if maximum <= 0.0 else clampf(current / maximum, 0.0, 1.0)
-	var width := (BAR_WIDTH - 2.0) * ratio
-	_mana_fill.position = Vector2(BAR_WIDTH - 1.0 - width, 1)
-	_mana_fill.size = Vector2(width, BAR_HEIGHT - 2.0)
+	var width := (BAR_WIDTH - 4.0) * ratio
+	_mana_fill.position = Vector2(BAR_WIDTH - 2.0 - width, 2)
+	_mana_fill.size = Vector2(width, BAR_HEIGHT - 4.0)
 
 
 func _refresh_slots() -> void:

@@ -41,7 +41,7 @@ func _spawn_enemies() -> void:
 	var def := enemy_spawn_config.definition
 	var positions := enemy_spawn_config.positions
 	if positions.is_empty():
-		positions = [Vector2(600.0, 320.0)]
+		positions = [Vector2(2400.0, 1280.0)]
 	for i: int in positions.size():
 		var enemy: EnemyController = enemy_scene.instantiate()
 		var facing: int = 1 if enemy_spawn_config.facings.is_empty() else \

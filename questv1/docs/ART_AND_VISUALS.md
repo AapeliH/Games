@@ -31,25 +31,25 @@ Status: **Working art direction document.** Written so that both a human artist 
 | Light magic | `#A9E8D0` | Brightest magic, VFX peaks, UI glow |
 - **Lighting:** baked into the sprites/tiles, not dynamic. No shaders that break the pixel grid.
 - **Outlines:** dark 1px outline around characters and key props for readability against busy backgrounds.
-- **Proportion:** characters are 2–2.5 heads tall (chibi/SNES proportion). The player's collision box is 12×22 px, so the drawn player should read roughly 24–28 px tall inside its cell.
+- **Proportion:** characters are 2–2.5 heads tall (chibi/SNES proportion). The player's collision box is 48×88 px, so the drawn player should read roughly 96–112 px tall inside its cell.
 - **Readability first:** player and enemies must be distinguishable from backgrounds at a glance; backgrounds stay low-contrast, characters stay high-contrast.
 
 ## 3. Technical constraints (hard requirements)
 
 | Property | Value |
 | --- | --- |
-| Base resolution | 640×360, integer scaling |
+| Base resolution | 1280×720, integer scaling |
 | Texture filtering | Nearest neighbour (no smoothing) — art is authored at NATIVE size, never upscaled |
 | Pixel snap | On — all art must sit on the pixel grid |
-| Character sprite cell | 32×32 px (feet anchored bottom-center) |
-| Tile grid | 16×16 px |
-| Item / UI icons | 16×16 px |
-| NPC dialogue portraits | 96×96 or 128×128 px |
+| Character sprite cell | 128×128 px (feet anchored bottom-center) |
+| Tile grid | 64×64 px |
+| Item / UI icons | 64×64 px |
+| NPC dialogue portraits | 384×384 or 512×512 px |
 | File format | PNG, 32-bit with alpha (transparent background) |
-| Tilesets | PNG with NO alpha; tiles aligned to the 16×16 grid, no gaps |
+| Tilesets | PNG with NO alpha; tiles aligned to the 64×64 grid, no gaps |
 | Spritesheets | Fixed cell grid, rows = animations, consistent frame counts per row where possible |
 
-Do not exceed the viewport with any single asset: anything larger than 640×360 is wrong by definition.
+Do not exceed the viewport with any single asset: anything larger than 1280×720 is wrong by definition.
 
 ## 4. Content inventory (what the game actually needs)
 
@@ -73,7 +73,7 @@ The v1 content slice is fixed by the design docs. Art must cover exactly this, n
 
 ### 5.1 Player spritesheet (`player.png`)
 
-- 32×32 cells, transparent background, facing RIGHT as the base direction (engine mirrors for left).
+- 128×128 cells, transparent background, facing RIGHT as the base direction (engine mirrors for left).
 - Row layout (columns = frames; pad rows to the same width):
   - Row 0 — idle, 4 frames
   - Row 1 — run, 6 frames
@@ -89,10 +89,10 @@ The v1 content slice is fixed by the design docs. Art must cover exactly this, n
 
 ### 5.2 Monster spritesheet (`wanderer_1.png`)
 
-- 32×32 cells, same discipline: idle 4 / walk 4–6 / attack windup+strike 4 / hit 2 / death 4.
+- 128×128 cells, same discipline: idle 4 / walk 4–6 / attack windup+strike 4 / hit 2 / death 4.
 - Silhouette must differ strongly from the player.
 
-### 5.3 Tilesets (one per environment, 16×16 tiles, opaque)
+### 5.3 Tilesets (one per environment, 64×64 tiles, opaque)
 
 Each tileset PNG should include, in a fixed order the engine can reference:
 
@@ -105,19 +105,19 @@ Environments: `city` (also used as overworld map tileset, top-down), `lvl_mill`,
 
 ### 5.4 NPC assets
 
-- Overworld/level sprite: 32×32 cells, idle 2–4 frames each, facing front or right.
-- Portrait: 96×96 or 128×128, SNES dialogue-box style (head-and-shoulders, dark outline, flat shading), used in the dialogue UI later.
+- Overworld/level sprite: 128×128 cells, idle 2–4 frames each, facing front or right.
+- Portrait: 384×384 or 512×512, SNES dialogue-box style (head-and-shoulders, dark outline, flat shading), used in the dialogue UI later.
 
 ### 5.5 UI and icons
 
-- Item icons 16×16: at minimum weapons, armor, potion/consumable, quest item. Two visual tiers only: **Common** (plain) and **Magic** (subtle glow/colored accent — affix count is NOT shown on the icon).
+- Item icons 64×64: at minimum weapons, armor, potion/consumable, quest item. Two visual tiers only: **Common** (plain) and **Magic** (subtle glow/colored accent — affix count is NOT shown on the icon).
 - Quick-slot icons (4), health/mana bar frames, heart/potion pickups.
-- Font: a pixel font sized for 640×360 (16px tall max for body text); any OFL-licensed pixel font is acceptable.
+- Font: a pixel font sized for 1280×720 (32px tall max for body text); any OFL-licensed pixel font is acceptable.
 
 ### 5.6 VFX (last priority)
 
 - Slash arc, hit spark, projectile sprite(s), block flash, teleporter shimmer.
-- Small (8×8 to 32×32), 4–8 frame sheets, additive-looking bright colors.
+- Small (32×32 to 128×128), 4–8 frame sheets, additive-looking bright colors.
 - Cheap to generate; do not block other assets on these.
 
 ## 6. Naming, storage, and licensing
@@ -133,19 +133,19 @@ Use these as the skeleton; fill the bracketed parts from §5. Keep one template 
 
 **Character sheet:**
 
-> 16-bit SNES-era pixel art character spritesheet, [<character: young adventurer with sword and shield | sewer rat beast | elderly miller>], chibi 2-head proportion, dark 1px outline, limited palette of [<list hex colors>] , transparent background, grid of 32x32 pixel cells, rows for animations: idle 4 frames, run 6 frames, jump 2, fall 2, attack 4, hit 2, death 4. Facing right. Flat shading, no anti-aliasing, crisp pixel grid.
+> 16-bit SNES-era pixel art character spritesheet, [<character: young adventurer with sword and shield | sewer rat beast | elderly miller>], chibi 2-head proportion, dark 1px outline, limited palette of [<list hex colors>] , transparent background, grid of 128x128 pixel cells, rows for animations: idle 4 frames, run 6 frames, jump 2, fall 2, attack 4, hit 2, death 4. Facing right. Flat shading, no anti-aliasing, crisp pixel grid.
 
 **Tileset:**
 
-> 16x16 tile pixel art tileset for a [<mill interior | stone vault | damp sewer | fantasy city>] side-scrolling level, SNES 16-bit style, palette [<hex list>], opaque PNG, tiles aligned to grid, includes: ground platform tiles with clearly visible top edges, low-contrast background wall tiles, decorative props [<props>]. No anti-aliasing.
+> 64x64 tile pixel art tileset for a [<mill interior | stone vault | damp sewer | fantasy city>] side-scrolling level, SNES 16-bit style, palette [<hex list>], opaque PNG, tiles aligned to grid, includes: ground platform tiles with clearly visible top edges, low-contrast background wall tiles, decorative props [<props>]. No anti-aliasing.
 
 **Portrait:**
 
-> SNES-era pixel art RPG dialogue portrait, [<NPC description>], head and shoulders, dark outline, flat shading, palette [<hex list>], transparent background, [<96x96 | 128x128>] pixels.
+> SNES-era pixel art RPG dialogue portrait, [<NPC description>], head and shoulders, dark outline, flat shading, palette [<hex list>], transparent background, [<384x384 | 512x512>] pixels.
 
 **Icon:**
 
-> 16x16 pixel art game icon of [<item>], SNES 16-bit style, [<plain medieval | faint blue magical glow>] , dark outline, limited palette, transparent background, readable at small size.
+> 64x64 pixel art game icon of [<item>], SNES 16-bit style, [<plain medieval | faint blue magical glow>] , dark outline, limited palette, transparent background, readable at small size.
 
 ## 8. Acceptance checklist (every asset)
 
@@ -160,6 +160,6 @@ Use these as the skeleton; fill the bracketed parts from §5. Keep one template 
 ## 9. Integration notes (for the game developer)
 
 - Sprites are wired via `Sprite2D` + `AnimatedSprite2D`/`AtlasTexture`; the developer supplies exact cell/row expectations per milestone — confirm layout BEFORE generating a sheet.
-- Tilesets are wired via `TileMapLayer` with a 16×16 project; solid tiles get a physics layer, so top-edge readability is a gameplay requirement, not just aesthetics.
+- Tilesets are wired via `TileMapLayer` with a 64×64 project; solid tiles get a physics layer, so top-edge readability is a gameplay requirement, not just aesthetics.
 - Grey-box placeholder scenes (`test_sandbox.tscn`) already exist; real art drops in without scene changes once ids and cell sizes match.
 - Verify generated sheets with the sprite-sheet-analysis workflow (cell grid alignment, stray pixels, frame consistency) before committing.

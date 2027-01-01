@@ -55,7 +55,7 @@ static func _execute_area(actor: Node2D, attack: AttackDefinition) -> void:
 
 static func _show_activation_flash(actor: Node2D, attack: AttackDefinition) -> void:
 	var visual := ColorRect.new()
-	var size := 16.0 + attack.area_radius * 0.25
+	var size := 64.0 + attack.area_radius * 0.25
 	visual.size = Vector2(size, size)
 	visual.position = -visual.size * 0.5
 	visual.color = Color(1.0, 1.0, 1.0, 0.25) if attack.category == AttackDefinition.Category.PHYSICAL \

@@ -31,18 +31,18 @@ enum EffectType { MELEE_HITBOX, PROJECTILE, AREA }
 
 @export_group("Hit shape")
 ## Melee: offset from actor center; X is scaled by facing direction.
-@export var hitbox_offset: Vector2 = Vector2(14.0, -8.0)
-@export var hitbox_size: Vector2 = Vector2(22.0, 22.0)
+@export var hitbox_offset: Vector2 = Vector2(56.0, -32.0)
+@export var hitbox_size: Vector2 = Vector2(88.0, 88.0)
 ## Projectile parameters.
-@export var projectile_speed: float = 280.0
+@export var projectile_speed: float = 1120.0
 @export var projectile_lifetime: float = 1.2
 ## Area effect radius in px around the actor.
-@export var area_radius: float = 48.0
+@export var area_radius: float = 192.0
 
 @export_group("Hit reaction")
 ## Knockback impulse (STATS_AND_DAMAGE.md §7); X scaled by hit direction.
-@export var knockback_x: float = 90.0
-@export var knockback_y: float = -50.0
+@export var knockback_x: float = 360.0
+@export var knockback_y: float = -200.0
 @export var hitstun_duration: float = 0.15
 ## Unblockable attacks ignore block entirely (§5).
 @export var blockable: bool = true

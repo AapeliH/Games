@@ -7,5 +7,5 @@
 script = ExtResource("1_sc")
 scene_id = "enemy_arena"
 definition = ExtResource("2_def")
-positions = Array[Vector2]([Vector2(400, 320), Vector2(1200, 320)])
+positions = Array[Vector2]([Vector2(1600, 1280), Vector2(4800, 1280)])
 facings = Array[int]([1, -1])

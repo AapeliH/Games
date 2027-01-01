@@ -7,5 +7,5 @@
 script = ExtResource("1_sc")
 scene_id = "feel_lab"
 definition = ExtResource("2_def")
-positions = Array[Vector2]([Vector2(1020, 320)])
+positions = Array[Vector2]([Vector2(4080, 1280)])
 facings = Array[int]([-1])
