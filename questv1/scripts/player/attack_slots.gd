@@ -70,6 +70,10 @@ func try_attack(slot: int) -> bool:
 	if attack == null or stats == null or owner_actor == null:
 		cast_rejected.emit(slot, "empty slot")
 		return false
+	if stats.is_blocking:
+		# M3: holding block cancels attacks (AI_BUILD_INSTRUCTIONS.md).
+		cast_rejected.emit(slot, "blocking")
+		return false
 	if _cooldowns[slot] > 0.0:
 		cast_rejected.emit(slot, "on cooldown")
 		return false

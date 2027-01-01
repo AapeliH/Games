@@ -1,10 +1,11 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://scripts/player/player_actor.gd" id="1_pa"]
 [ext_resource type="Script" path="res://scripts/player/player_stats.gd" id="2_ps"]
 [ext_resource type="Script" path="res://scripts/player/progression_service.gd" id="3_pr"]
 [ext_resource type="Script" path="res://scripts/player/attack_slots.gd" id="4_as"]
 [ext_resource type="Script" path="res://scripts/combat/hurtbox.gd" id="5_hb"]
+[ext_resource type="Script" path="res://scripts/combat/block_controller.gd" id="6_bc"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_body"]
 size = Vector2(12, 22)
@@ -36,3 +37,6 @@ script = ExtResource("4_as")
 
 [node name="Hurtbox" type="Area2D" parent="."]
 script = ExtResource("5_hb")
+
+[node name="BlockController" type="Node" parent="."]
+script = ExtResource("6_bc")

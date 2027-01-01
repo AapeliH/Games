@@ -13,6 +13,22 @@ Status: **Working art direction document.** Written so that both a human artist 
 
 - **Genre feel:** 16-bit pixel-art fantasy, classic SNES-era (*Zelda II* / *Chrono Trigger* / *Secret of Mana* era). Chunky readable silhouettes, limited palettes, no anti-aliasing, no gradients wider than a few dithered steps.
 - **Palette:** one coherent master palette for the whole game (target 32 colors or fewer). Pick or generate it FIRST and reuse it everywhere; mixing palettes is the fastest way to make the game look unfinished. Slightly desaturated fantasy tones with warm light sources (torches, lanterns) work well for the SNES feel.
+- **Target color scheme (approved 2027-01-01):** the master palette core is fixed to these 12 named colors. All generated and hand-made art should draw from this list (plus dithered blends of adjacent entries); extend the palette only when something is truly impossible, and record additions here.
+
+| Name | Hex | Role |
+| --- | --- | --- |
+| Void black | `#080B18` | Outlines, deepest shadows, void/backdrop |
+| Midnight blue | `#11172B` | Dark backgrounds, night interiors |
+| Deep blue | `#202448` | Shadowed mid-darks, background walls |
+| Shadow violet | `#302653` | Deep shadow tint, dusk mids |
+| Royal violet | `#48366F` | Shadow mids, cloth, magical darks |
+| Mystic purple | `#65518F` | Magic accents, enemy highlights |
+| Deep forest | `#233D3B` | Foliage, sewer grime, dark greens |
+| Enchanted green | `#28594C` | Mid greens, moss, slime |
+| Emerald teal | `#397B68` | Mid teals, stone with magic |
+| Magic teal | `#58A58B` | Magic glows, energy, highlights |
+| Spirit glow | `#83C9AE` | Bright magic, glow cores |
+| Light magic | `#A9E8D0` | Brightest magic, VFX peaks, UI glow |
 - **Lighting:** baked into the sprites/tiles, not dynamic. No shaders that break the pixel grid.
 - **Outlines:** dark 1px outline around characters and key props for readability against busy backgrounds.
 - **Proportion:** characters are 2–2.5 heads tall (chibi/SNES proportion). The player's collision box is 12×22 px, so the drawn player should read roughly 24–28 px tall inside its cell.

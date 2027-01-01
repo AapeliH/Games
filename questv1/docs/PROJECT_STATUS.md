@@ -1,8 +1,10 @@
 # Project Status
 
-Last updated: 2026-12-31
+Last updated: 2027-01-01
 
 ## Current stage
+
+**M3 — Blocking + Enemies: implemented and verified headlessly (2027-01-01), branch `M3`.** Block is fully wired (hold to block, 40% move speed, ground only, cancels attacks) and one enemy (`wanderer_1`) is defined as data and reused in both the Feel Lab and a new Enemy Arena scene. GUT **32/32 passed (138 asserts)**. Awaiting user playtest + approval to commit. Previous stage below.
 
 **M2 — Combat core, Stat Engine, Feel Lab: implemented, verified, and playtested in the browser (2026-12-31).** All automated checks pass: boot OK, core self-test PASSED, GUT 23/23 (102 asserts, including new end-to-end hit-registration tests), Feel Lab scene smoke-run clean, web export rebuilt. The user confirmed the web build playtest: "now it works perfectly" (movement, melee, fireball, dummy damage). Two combat bugs were found and fixed during the playtest: (1) `Hurtbox` had no `CollisionShape2D` so all hits silently whiffed - it now auto-creates a 20x40 body shape; (2) `Hitbox._process` was missing the STARTUP -> ACTIVE transition so melee never scanned - fixed, plus a freed-attacker guard. `boot.gd` gained a `DEV_ROUTE_TO_FEEL_LAB` dev route (boot hands off straight to the Feel Lab; flip to false when real menu routing lands). Added `tools/webserver.ps1` (static server for `export/web` on port 8765). Awaiting user approval to commit+push M2. Next up per `AI_BUILD_INSTRUCTIONS.md` §8: **M3 — Enemies** (not started).
 
@@ -120,6 +122,24 @@ M2 web playtest fixes (2026-12-31):
 - **New regression tests** (`test_combat.gd`, now 20 tests in file): `test_melee_hitbox_actually_damages_dummy` and `test_fireball_actually_damages_dummy` - instantiate the real player + dummy scenes, execute the real attack, await physics frames, assert dummy health dropped. **GUT total: 23/23 passed, 102 asserts, 0 warnings.**
 - User playtested the rebuilt web export: "now it works perfectly". M2 open items cleared except commit+push approval.
 - One GUT warning remains ("3 unfreed children" in `test_combat.gd`) — cosmetic; nodes are freed with their host on autofree.
+
+### M3 implementation log (2027-01-01, branch `M3`)
+
+Implemented and verified headlessly (Godot 4.8-stable). All work is data-driven per `AI_BUILD_INSTRUCTIONS.md` ("content is data, never code").
+
+- **Blocking** (`scripts/combat/block_controller.gd`): hold `block` to block; ground-only (`can_block = on_floor`); while blocking the actor runs at 40% speed (`CombatBalance.block_move_speed_multiplier`); attacks are cancelled — `AttackSlots.try_attack` now rejects with reason `"blocking"`. The rule logic is a **pure static function** `BlockController.resolve_block_state(wants_block, on_floor, input_enabled)` so it is unit-testable without input simulation. Wired into `player.tscn`. (The 50%/cap/unblockable/crit-after-block damage rules were already M2 and covered by existing tests.)
+- **Enemy data resources**:
+  - `scripts/enemies/enemy_definition.gd` (`EnemyDefinition extends Resource`): stats (max_health/defense/xp_reward), movement (move_speed, wander_speed_fraction), AI (aggro_radius, attack_range, telegraph_duration, attack_cooldown) and a required `attack: AttackDefinition`.
+  - `scripts/enemies/enemy_spawn_config.gd` (`EnemySpawnConfig extends Resource`): scene_id + definition + spawn positions/facings.
+  - `data/enemies/wanderer_1.tres`: the one v1 wandering monster (ART_AND_VISUALS.md §4) — 40 HP, DEF 5, 25 XP, aggro 140, attack range 28, telegraph 0.4 s, cooldown 1.0 s, sword_slash attack.
+  - `data/enemies/spawn_feel_lab.tres` + `spawn_enemy_arena.tres`: **the same definition is reused in both scenes** (M3 acceptance criterion, locked by test).
+- **Enemy runtime** (`scripts/enemies/enemy_controller.gd` + `enemy.tscn`, grey-box): builds its own `PlayerStats` + `Hurtbox` from the definition, takes hits through the same `take_hit(result, direction, attack)` contract as the dummy (real player sword damages it end-to-end), knockback + hitstun (input disabled, brain interrupted), death → `defeated` signal + XP grant via the player's `ProgressionService`, `respawn()` reset.
+- **Enemy AI** (`scripts/enemies/enemy_brain.gd`): state machine IDLE (wander at 40% speed, rng-driven intervals) → CHASE (within aggro radius) → WINDUP (telegraph ramps with progress) → strike via `AttackExecutor.execute` → COOLDOWN → repeat. Getting hit during WINDUP/COOLDOWN cancels the telegraph and drops back to CHASE. **All randomness via `GameRng.stream("enemy_ai")`** — never global randi (fallback stream if the autoload is missing, e.g. plain unit-test hosts).
+- **Integration**: Feel Lab spawns its enemies from `spawn_feel_lab.tres` (R respawns enemies too); new **Enemy Arena** (`scenes/levels/enemy_arena.tscn` + `scripts/world/enemy_arena.gd`) spawns 2 wanderers from `spawn_enemy_arena.tres`, tracks "enemies alive", R respawns all, player death respawn preserved.
+- **Content validator**: now validates every `data/enemies/*.tres` (must be an EnemyDefinition or EnemySpawnConfig; unique non-empty ids; positive/within-range fields; non-null attack; unfilled spawn-position placeholder detection).
+- **Tests**: new `tests/unit/test_enemy.gd` (9 tests): definition validity, spawn-config definition reuse, pure block rules, slot rejection while blocking, `enemy_ai` stream resolution, end-to-end sword-vs-enemy damage, windup telegraph + hit interruption, death → `defeated` + XP-from-definition, respawn restore. **GUT total: 32/32 passed, 138 asserts.**
+- Headless verification: boot OK, Feel Lab + Enemy Arena smoke-runs (`--quit-after 120/180`) clean, zero script errors.
+- Gotcha confirmed: after adding new `class_name` scripts, a headless editor scan (`godot --headless --path . --editor --quit`) is required once to refresh the global class cache, otherwise `--quit` runs fail with "Could not find type X in the current scope".
 
 ---
 

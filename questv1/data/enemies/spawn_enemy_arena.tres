@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="EnemySpawnConfig" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/enemies/enemy_spawn_config.gd" id="1_sc"]
+[ext_resource type="Resource" path="res://data/enemies/wanderer_1.tres" id="2_def"]
+
+[resource]
+script = ExtResource("1_sc")
+scene_id = "enemy_arena"
+definition = ExtResource("2_def")
+positions = Array[Vector2]([Vector2(400, 320), Vector2(1200, 320)])
+facings = Array[int]([1, -1])

@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="EnemyDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/enemies/enemy_definition.gd" id="1_ed"]
+[ext_resource type="Resource" path="res://data/attacks/a_sword_slash.tres" id="2_atk"]
+
+[resource]
+script = ExtResource("1_ed")
+id = "wanderer_1"
+display_name = "Wanderer"
+max_health = 40
+defense = 5
+xp_reward = 25
+move_speed = 70.0
+wander_speed_fraction = 0.4
+aggro_radius = 140.0
+attack_range = 28.0
+telegraph_duration = 0.4
+attack_cooldown = 1.0
+attack = ExtResource("2_atk")

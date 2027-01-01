@@ -15,6 +15,9 @@ const ATTACK_LIBRARY: Array[String] = [
 
 @export var player_scene: PackedScene = preload("res://scenes/actors/player/player.tscn")
 @export var dummy_scene: PackedScene = preload("res://scenes/actors/dummies/dummy.tscn")
+@export var enemy_scene: PackedScene = preload("res://scenes/actors/enemies/enemy.tscn")
+## M3: data-driven spawns. Same definition as the enemy arena scene.
+@export var enemy_spawn_config: EnemySpawnConfig = preload("res://data/enemies/spawn_feel_lab.tres")
 
 var _player: PlayerActor
 var _slots: AttackSlots
@@ -60,6 +63,7 @@ func _ready() -> void:
 	if _camera != null:
 		_camera.target = _player
 	_spawn_dummies.call_deferred()
+	_spawn_enemies.call_deferred()
 	_apply_loadout.call_deferred()
 
 
@@ -75,6 +79,24 @@ func _spawn_dummies() -> void:
 		dummy.set(&"defense_override", int(entry["defense"]))
 		add_child.call_deferred(dummy)
 		dummy.global_position = Vector2(float(entry["x"]), 320.0)
+
+
+func _spawn_enemies() -> void:
+	# M3 acceptance: one enemy definition reused across scenes, driven by
+	# EnemySpawnConfig data (positions/facings), not code.
+	if enemy_spawn_config == null or enemy_spawn_config.definition == null:
+		return
+	var def := enemy_spawn_config.definition
+	var positions := enemy_spawn_config.positions
+	if positions.is_empty():
+		positions = [Vector2(1020.0, 320.0)]
+	for i: int in positions.size():
+		var enemy: EnemyController = enemy_scene.instantiate()
+		var facing: int = 1 if enemy_spawn_config.facings.is_empty() else \
+			enemy_spawn_config.facings[i % enemy_spawn_config.facings.size()]
+		enemy.setup(def, facing)
+		enemy.global_position = positions[i]
+		add_child(enemy)
 
 
 func _apply_loadout() -> void:
@@ -117,10 +139,13 @@ func _unhandled_input(event: InputEvent) -> void:
 			_def_index_2 = posmod(_def_index_2 + 1, ATTACK_LIBRARY.size())
 			_refresh_slot_defs()
 		KEY_R:
-			# Manual respawn of all dummies.
+			# Manual respawn of all dummies and enemies.
 			for dummy: Node in get_tree().get_nodes_in_group("dummy"):
 				if dummy.has_method("respawn"):
 					dummy.respawn()
+			for enemy: Node in get_tree().get_nodes_in_group("enemy"):
+				if enemy.has_method("respawn"):
+					enemy.respawn()
 
 
 func _refresh_slot_defs() -> void:
