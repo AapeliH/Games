@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="LoadoutPreset" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/items/loadout_preset.gd" id="1_lp"]
+
+[resource]
+script = ExtResource("1_lp")
+id = "starting"
+attack_1_id = "iron_sword"
+attack_2_id = "firebolt"
+armor_id = "leather_armor"
+item_ids = Array[String](["minor_health_potion", "minor_mana_potion"])
+item_counts = Array[int]([2, 1])

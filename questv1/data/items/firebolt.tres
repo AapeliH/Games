@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="ItemDefinition" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/items/item_definition.gd" id="1_it"]
+[ext_resource type="Resource" path="res://data/attacks/a_fireball.tres" id="2_atk"]
+
+[resource]
+script = ExtResource("1_it")
+id = "firebolt"
+display_name = "Firebolt"
+category = 1
+attack = ExtResource("2_atk")
+defense = 0
+block_reduction_pct = 0.0
+consumable_effect = 0
+effect_value = 0
+stack_max = 20
+base_value = 70
+level_req = 1
