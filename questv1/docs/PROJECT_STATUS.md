@@ -4,7 +4,7 @@ Last updated: 2027-01-01
 
 ## Current stage
 
-**M4 — Inventory + Equipment: implemented and verified headlessly (2027-01-01), branch `M4`.** Item schema (definitions + instances with rarity/affixes), 20-slot stacking inventory, 3-slot equipment loadout (attack 1/2 + armor) wiring flat stat modifiers, a v1 item set of 12 items as data, starting loadout applied on fresh saves, and save round-trip for slots + equipment. Content validator now covers `data/items/` (definitions + loadout presets). GUT **47/47 passed (271 asserts)**, both test scenes smoke-run clean, web export rebuilt. Awaiting user approval to commit. Previous stage below.
+**M4 — Inventory + Equipment: implemented, verified, committed (`60713ad`), and pushed to `origin/M4` (2027-01-01).** Item schema (definitions + instances with rarity/affixes), 20-slot stacking inventory, 3-slot equipment loadout (attack 1/2 + armor) wiring flat stat modifiers, a v1 item set of 12 items as data, starting loadout applied on fresh saves, and save round-trip for slots + equipment. Content validator now covers `data/items/` (definitions + loadout presets). GUT **47/47 passed (271 asserts)**, both test scenes smoke-run clean, web export rebuilt. User confirmed the M4 manual playtest. Next per `AI_BUILD_INSTRUCTIONS.md` §8: **M5 — HUD and quick items**. Previous stage below.
 
 **M3 — Blocking + Enemies: implemented and verified headlessly (2027-01-01), branch `M3`.** Block is fully wired (hold to block, 40% move speed, ground only, cancels attacks) and one enemy (`wanderer_1`) is defined as data and reused in both the Feel Lab and a new Enemy Arena scene. GUT **32/32 passed (138 asserts)**. Awaiting user playtest + approval to commit. Previous stage below.
 
