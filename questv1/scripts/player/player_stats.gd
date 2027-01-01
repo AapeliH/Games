@@ -7,6 +7,7 @@ extends Node
 
 signal health_changed(current: float, maximum: float)
 signal mana_changed(current: float, maximum: float)
+signal mana_rejected(amount: int)
 signal damaged(amount: int, source: Node)
 signal died(source: Node)
 
@@ -96,9 +97,11 @@ func can_afford_mana(amount: int) -> bool:
 
 
 ## Deducts mana at spell activation (STATS_AND_DAMAGE.md §6).
-## Returns false (and changes nothing) when mana is insufficient.
+## Returns false (and changes nothing) when mana is insufficient; the
+## mana_rejected signal lets the HUD show "insufficient mana" feedback.
 func spend_mana(amount: int) -> bool:
 	if not can_afford_mana(amount):
+		mana_rejected.emit(amount)
 		return false
 	mana -= amount
 	_time_since_spend = 0.0

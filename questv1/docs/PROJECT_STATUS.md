@@ -1,8 +1,10 @@
 # Project Status
 
-Last updated: 2027-01-01
+Last updated: 2027-01-02
 
 ## Current stage
+
+**M5 — HUD and quick items: implemented and verified headlessly (2027-01-02), branch `M5`.** Bottom-row HUD (health left, 4 quick slots centre, mana right), `UINavigator` controller-first focus layer, quick-slot assignment/cycling/use on `InventoryService`, damage/mana/empty-slot feedback, and 12 new unit tests. GUT **59/59 passed (330 asserts)**. See M5 log below. Previous stage below.
 
 **M4 — Inventory + Equipment: implemented, verified, committed (`60713ad`), and pushed to `origin/M4` (2027-01-01).** Item schema (definitions + instances with rarity/affixes), 20-slot stacking inventory, 3-slot equipment loadout (attack 1/2 + armor) wiring flat stat modifiers, a v1 item set of 12 items as data, starting loadout applied on fresh saves, and save round-trip for slots + equipment. Content validator now covers `data/items/` (definitions + loadout presets). GUT **47/47 passed (271 asserts)**, both test scenes smoke-run clean, web export rebuilt. User confirmed the M4 manual playtest. Next per `AI_BUILD_INSTRUCTIONS.md` §8: **M5 — HUD and quick items**. Previous stage below.
 
@@ -159,6 +161,23 @@ Implemented and verified headlessly (Godot 4.8-stable). Content is data, never c
 - **Content validator**: now validates every `data/items/*.tres` — unique non-empty ids, non-empty names, category-specific rules (weapons/spells must reference an existing attack; armor fields in range; consumables need positive effect + stack), and loadout presets (matching ids/counts arrays, all referenced item ids exist).
 - **Tests**: new `tests/unit/test_inventory.gd` (15 tests): database loading, starting loadout apply + potion stock, armor equip/unequip stat wiring, category rejection, armor swap, weapon rejection when slots are full, magic affix modifier apply/remove, potion equip rejection, stack merging, full-inventory rejection, potion heal/decrement/clear, uid generation, and a full save round-trip of slots + equipment (JSON-stable). **GUT total: 47/47 passed, 271 asserts.**
 - Headless verification: boot OK with item validation active, Feel Lab + Enemy Arena smoke-runs clean, web export rebuilt.
+
+### M5 implementation log (2027-01-02, branch `M5`)
+
+Implemented and verified headlessly (Godot 4.8-stable). The HUD reads state and sends intent only — all rules stay in `PlayerStats`/`InventoryService`.
+
+- **Quick slots** (`scripts/player/inventory_service.gd`): `QUICK_SLOT_COUNT := 4`; `quick_slots: Array[String]` (base id or ""), `selected_quick`. `assign_quick` (validates bounds + stackability), `clear_quick`, `select_quick`, `cycle_quick(direction)`, `use_selected_quick()` (LB action; uses from matching stack, auto-assigns the first stackable as placeholder when the slot is empty). New signals `quick_selection_changed(index)`, `quick_use_failed(index, reason)` ("empty slot" / "none left"). `to_dict`/`from_dict` persist quick slots + selection (padded/clamped on load).
+- **Mana feedback** (`scripts/player/player_stats.gd`): new `mana_rejected(amount)` signal emitted by `spend_mana` when the cast is unaffordable.
+- **UINavigator** (`scripts/ui/ui_navigator.gd`): minimal controller-first focus navigator — `set_focus_count`, `select`, `cycle`, `confirm_selected`; signals `selection_changed`/`confirmed`; `_unhandled_input` maps `quick_next`/`quick_prev`/`quick_use` (LT/RT/LB). The single navigation entry point future UI surfaces build on.
+- **HUD** (`scripts/ui/hud_controller.gd` + `scenes/ui/hud/hud.tscn`, instantiated as a child of `player.tscn`): code-built bottom row — health bar left (fill grows from the outer left edge inward), 4 quick slots centre (icon colour by effect: red health / blue mana, count label when >1, yellow selection border), mana bar right (fill anchored to the outer right edge, grows inward). Resolves `PlayerStats`/`InventoryService` from the `player` group at ready; owns a `UINavigator` child. Feedback: health frame pulses on damage, mana frame pulses on `mana_rejected`, used slot flashes white, failed LB flashes the slot red. Degrades gracefully with `push_warning` when the player/stats/inventory are missing.
+- **Wiring**: HUD instantiated in `scenes/actors/player/player.tscn`; input actions `quick_use`/`quick_prev`/`quick_next` already existed (LB/LT/RT + U/I/O keys).
+- **Tests**: new `tests/unit/test_quick_items.gd` (12 tests): default empty slots, assign validation, wrap-around cycling both directions, LB use consumes stack + heals, auto-assign placeholder, "empty slot" and "none left" failure signals, save round-trip of quick slots, UINavigator select/clamp/cycle/confirm, `mana_rejected` on overspend. **GUT total: 59/59 passed, 330 asserts.**
+- Headless verification: class cache refreshed, boot OK, Feel Lab smoke-run clean, web export rebuilt.
+
+#### Open-question decisions recorded (reversible placeholders)
+
+- **Wrap-around cycling** (UI_UX.md §4): LT/RT wrap around both directions instead of stopping at the ends.
+- **Quick-slot assignment** (UI_UX.md §4): no assignment UI yet; LB on an empty quick slot auto-assigns the first stackable consumable in the inventory (placeholder until the inventory panel lands in a later milestone). Assignment is plain data, so the future UI only needs to call `assign_quick`.
 
 ---
 
