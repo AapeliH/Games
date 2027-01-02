@@ -9,6 +9,12 @@ extends CharacterBody2D
 
 signal defeated(enemy: Node, source: Node)
 
+## Corpse rules (world-rule placeholders pending M7 tuning): a dead enemy
+## stops being solid immediately (never blocks movement or loot pickup) and
+## fades out + frees itself after CORPSE_FREE_SEC.
+const CORPSE_FREE_SEC := 3.0
+const CORPSE_FADE_SEC := 0.8
+
 @export var balance: PlayerBalance = preload("res://data/balance/player_balance.tres")
 
 ## Set by the spawner via setup() BEFORE add_child. Content comes from
@@ -32,6 +38,7 @@ var _dead := false
 var _visual: CanvasItem
 var _telegraph_visual: CanvasItem
 var _label: Label
+var _corpse_tween: Tween
 
 
 ## Assign the definition and initial facing before adding to the tree.
@@ -149,6 +156,30 @@ func _on_died(_source: Node) -> void:
 	defeated.emit(self, _source)
 	_grant_xp(_source)
 	_drop_loot()
+	_begin_corpse_cleanup()
+
+
+## The corpse must never block the player or the loot it just dropped:
+## collisions go off at once, physics stops, then the body fades out and
+## frees itself. respawn() cancels the cleanup if it happens in time.
+func _begin_corpse_cleanup() -> void:
+	var shape := get_node_or_null(^"CollisionShape2D") as CollisionShape2D
+	if shape != null:
+		shape.set_deferred("disabled", true)
+	set_physics_process(false)
+	if _label != null:
+		_label.hide()
+	if _visual != null:
+		_corpse_tween = _visual.create_tween()
+		_corpse_tween.tween_interval(maxf(CORPSE_FREE_SEC - CORPSE_FADE_SEC, 0.0))
+		_corpse_tween.tween_property(_visual, "modulate:a", 0.0, CORPSE_FADE_SEC)
+	get_tree().create_timer(CORPSE_FREE_SEC).timeout.connect(_free_corpse)
+
+
+func _free_corpse() -> void:
+	# Skipped when respawn() already revived this enemy.
+	if _dead:
+		queue_free()
 
 
 ## Loot drop (LOOT_AND_ECONOMY.md §10): rolls the definition's LootTable
@@ -181,6 +212,16 @@ func respawn() -> void:
 	if stats == null or definition == null:
 		return
 	_dead = false
+	# Cancel an in-flight corpse cleanup (the free timer self-guards via _dead).
+	if _corpse_tween != null:
+		_corpse_tween.kill()
+		_corpse_tween = null
+	set_physics_process(true)
+	var shape := get_node_or_null(^"CollisionShape2D") as CollisionShape2D
+	if shape != null:
+		shape.disabled = false
+	if _label != null:
+		_label.show()
 	stats.restore_all()
 	_hitstun_timer = 0.0
 	input_enabled = true

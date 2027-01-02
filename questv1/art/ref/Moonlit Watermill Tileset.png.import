@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://crpx0bjv401uj"
-path="res://.godot/imported/level_tileset_Moonlit_Watermill.png-ec460ee5faec3806042aa48f7d4c4c75.ctex"
+uid="uid://duj3yfkc3oove"
+path="res://.godot/imported/Moonlit Watermill Tileset.png-d1c5cbba82372ea92501ab6824bc12f3.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/raw/level_tileset_Moonlit_Watermill.png"
-dest_files=["res://.godot/imported/level_tileset_Moonlit_Watermill.png-ec460ee5faec3806042aa48f7d4c4c75.ctex"]
+source_file="res://art/ref/Moonlit Watermill Tileset.png"
+dest_files=["res://.godot/imported/Moonlit Watermill Tileset.png-d1c5cbba82372ea92501ab6824bc12f3.ctex"]
 
 [params]
 

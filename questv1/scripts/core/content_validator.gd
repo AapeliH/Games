@@ -46,6 +46,19 @@ static func validate() -> Array[String]:
 	return errors
 
 
+## Names of .tres files under dir. Exported builds list text resources as
+## "*.tres.remap"; load() resolves the .tres path transparently, so the
+## suffix is trimmed. Without this, every export-time scan below silently
+## validates zero files (web export bug observed 2027-01-02).
+static func _list_tres_names(dir: String) -> Array[String]:
+	var names: Array[String] = []
+	for file_name: String in DirAccess.get_files_at(dir):
+		var base_name := file_name.trim_suffix(".remap")
+		if base_name.ends_with(".tres"):
+			names.append(base_name)
+	return names
+
+
 ## M2: every .tres under data/attacks/ must be a sane AttackDefinition
 ## (physical attacks cost no mana; spells always do — STATS_AND_DAMAGE.md §6).
 static func _validate_attack_files(errors: Array[String]) -> void:
@@ -54,9 +67,7 @@ static func _validate_attack_files(errors: Array[String]) -> void:
 		errors.append("%s: missing attacks directory" % dir)
 		return
 	var seen_ids: Dictionary = {}
-	for file_name: String in DirAccess.get_files_at(dir):
-		if not file_name.ends_with(".tres"):
-			continue
+	for file_name: String in _list_tres_names(dir):
 		var path := dir.path_join(file_name)
 		var res: Resource = load(path)
 		if res == null or not (res is AttackDefinition):
@@ -92,9 +103,7 @@ static func _validate_enemy_files(errors: Array[String]) -> void:
 		errors.append("%s: missing enemies directory" % dir)
 		return
 	var seen_ids: Dictionary = {}
-	for file_name: String in DirAccess.get_files_at(dir):
-		if not file_name.ends_with(".tres"):
-			continue
+	for file_name: String in _list_tres_names(dir):
 		var path := dir.path_join(file_name)
 		var res: Resource = load(path)
 		if res == null:
@@ -155,9 +164,7 @@ static func _validate_item_files(errors: Array[String]) -> void:
 		errors.append("%s: missing items directory" % dir)
 		return
 	var seen_ids: Dictionary = {}
-	for file_name: String in DirAccess.get_files_at(dir):
-		if not file_name.ends_with(".tres"):
-			continue
+	for file_name: String in _list_tres_names(dir):
 		var path := dir.path_join(file_name)
 		var res: Resource = load(path)
 		if res == null:
@@ -209,9 +216,7 @@ static func _validate_loadout_preset(path: String, preset: LoadoutPreset, errors
 		errors.append("%s: item_ids and item_counts sizes differ" % path)
 	var dir := "res://data/items"
 	var valid_ids: Dictionary = {}
-	for file_name: String in DirAccess.get_files_at(dir):
-		if not file_name.ends_with(".tres"):
-			continue
+	for file_name: String in _list_tres_names(dir):
 		var res: Resource = load(dir.path_join(file_name))
 		if res is ItemDefinition:
 			valid_ids[(res as ItemDefinition).id] = true
@@ -256,9 +261,7 @@ static func _validate_loot_files(errors: Array[String]) -> void:
 		return
 	var valid_item_ids := _collect_item_ids()
 	var seen_ids: Dictionary = {}
-	for file_name: String in DirAccess.get_files_at(dir):
-		if not file_name.ends_with(".tres"):
-			continue
+	for file_name: String in _list_tres_names(dir):
 		var path := dir.path_join(file_name)
 		var res: Resource = load(path)
 		if res == null or not (res is LootTable):
@@ -292,9 +295,7 @@ static func _validate_vendor_files(errors: Array[String]) -> void:
 		errors.append("%s: missing vendor directory" % dir)
 		return
 	var valid_item_ids := _collect_item_ids()
-	for file_name: String in DirAccess.get_files_at(dir):
-		if not file_name.ends_with(".tres"):
-			continue
+	for file_name: String in _list_tres_names(dir):
 		var path := dir.path_join(file_name)
 		var res: Resource = load(path)
 		if res == null or not (res is VendorStock):
@@ -316,9 +317,7 @@ static func _collect_item_ids() -> Dictionary:
 	var dir := "res://data/items"
 	if not DirAccess.dir_exists_absolute(dir):
 		return valid_ids
-	for file_name: String in DirAccess.get_files_at(dir):
-		if not file_name.ends_with(".tres"):
-			continue
+	for file_name: String in _list_tres_names(dir):
 		var res: Resource = load(dir.path_join(file_name))
 		if res is ItemDefinition:
 			var item := res as ItemDefinition

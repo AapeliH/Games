@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://j43cy8n81uxt"
-path="res://.godot/imported/main_character_Sprite_Sheet.png-c6fca448c5b7c57e5322990b2df492b7.ctex"
+uid="uid://cyyftvc8kvxgm"
+path="res://.godot/imported/lvl_mill_tileset_4x.png-160ee467af7320b06496f74149b0acda.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/raw/main_character_Sprite_Sheet.png"
-dest_files=["res://.godot/imported/main_character_Sprite_Sheet.png-c6fca448c5b7c57e5322990b2df492b7.ctex"]
+source_file="res://art/raw/lvl_mill_tileset_4x.png"
+dest_files=["res://.godot/imported/lvl_mill_tileset_4x.png-160ee467af7320b06496f74149b0acda.ctex"]
 
 [params]
 
