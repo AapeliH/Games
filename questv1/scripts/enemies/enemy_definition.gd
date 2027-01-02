@@ -19,15 +19,15 @@ extends Resource
 
 @export_group("Movement")
 ## Chase speed in px/s (wander uses wander_speed_fraction of this).
-@export var move_speed: float = 70.0
+@export var move_speed: float = 280.0
 ## Wander speed as a fraction of move_speed (0..1).
 @export_range(0.0, 1.0) var wander_speed_fraction: float = 0.4
 
 @export_group("AI")
 ## Distance at which the enemy starts chasing the player.
-@export var aggro_radius: float = 140.0
+@export var aggro_radius: float = 560.0
 ## Distance at which it stops chasing and attacks.
-@export var attack_range: float = 28.0
+@export var attack_range: float = 112.0
 ## Telegraph/windup before the attack lands (visible cue, data-tunable).
 @export var telegraph_duration: float = 0.4
 ## Minimum delay between attacks once in range.

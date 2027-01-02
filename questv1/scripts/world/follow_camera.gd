@@ -6,9 +6,9 @@ extends Camera2D
 
 @export var target: Node2D
 ## Half-size of the deadzone rectangle centered on the camera (px).
-@export var deadzone: Vector2 = Vector2(40.0, 28.0)
+@export var deadzone: Vector2 = Vector2(80.0, 56.0)
 ## Camera follow speed in px/s (0 = instant).
-@export var follow_speed: float = 480.0
+@export var follow_speed: float = 960.0
 ## World-space bounds the camera is clamped to. Empty rect = no clamp.
 @export var bounds: Rect2 = Rect2()
 

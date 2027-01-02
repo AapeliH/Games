@@ -28,7 +28,7 @@ func _ready() -> void:
 	_life = _attack.projectile_lifetime
 	area_entered.connect(_on_area_entered)
 
-	var size := 8.0
+	var size := 32.0
 	var shape := RectangleShape2D.new()
 	shape.size = Vector2(size, size)
 	var collision := CollisionShape2D.new()

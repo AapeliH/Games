@@ -13,7 +13,7 @@ const LAYER := 4
 ## Body extents of the default shape created in _ready when no
 ## CollisionShape2D child exists. An Area2D without a shape detects
 ## nothing, so every hurtbox needs one. Matches the grey-box 20x40 body.
-@export var body_size: Vector2 = Vector2(20.0, 40.0)
+@export var body_size: Vector2 = Vector2(80.0, 160.0)
 
 var owner_actor: Node = null
 var _invuln_timer := 0.0

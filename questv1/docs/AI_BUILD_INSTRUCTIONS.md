@@ -29,7 +29,7 @@ Any value marked *proposed* is tunable and must live in a `.tres` balance resour
 | Area | Decision |
 |---|---|
 | Engine | Godot 4 + GDScript, Compatibility renderer |
-| Resolution | 640×360 base, integer scaling, nearest-neighbour, pixel snap |
+| Resolution | 1280×720 base, integer scaling, nearest-neighbour, pixel snap |
 | Orientation | Landscape 16:9, controller-first |
 | Platforms | Browser first. Android later. Raspberry Pi parked (Pi 5 baseline). |
 | Player | One character, no classes, no stamina, no dodge |
@@ -124,7 +124,7 @@ Testing here means three separate things, and conflating them is a common failur
 - Attack startup/recovery readability
 - Enemy telegraphs are visible and readable
 - Camera behaviour
-- HUD readability at 640×360
+- HUD readability at 1280×720
 
 **C. Platform smoke tests.** Run at the end of each milestone that changes platform-relevant code.
 
@@ -154,7 +154,7 @@ Every milestone must keep the web export building. Every milestone must end runn
 ### M0 — Foundation
 
 - Godot 4 project, folder structure from `ARCHITECTURE.md`
-- Viewport 640×360, `stretch_mode = viewport`, `stretch_aspect = keep`, nearest-neighbour, pixel snap
+- Viewport 1280×720, `stretch_mode = viewport`, `stretch_aspect = keep`, nearest-neighbour, pixel snap
 - Input Map with all actions from `UI_UX.md`, rebindable
 - Boot scene, `SceneRouter`, mode tracking
 - `SaveService` stub with version field and JSON round-trip
@@ -230,7 +230,7 @@ reflected in the Stat Engine and emitted as a signal.
 - Damage, mana, insufficient-mana, and item-use feedback
 - Built on `UINavigator` so it works with a controller
 
-**Acceptance:** HUD readable at 640×360; bars and slots do not obscure gameplay; quick-slot
+**Acceptance:** HUD readable at 1280×720; bars and slots do not obscure gameplay; quick-slot
 state matches inventory state; controller-only navigation works.
 
 ### M6 — Loot generation and economy
@@ -346,7 +346,7 @@ Tests:
 
 Known issues:
   - Projectile lifetime not clamped; long-lived projectiles can accumulate
-  - Feel Lab debug HUD overlaps the play area at 640×360
+  - Feel Lab debug HUD overlaps the play area at 640×360 (historical: base resolution has since been raised to 1280×720)
 
 Assumptions made:
   - Cooldown starts at activation, per STATS_AND_DAMAGE.md §6

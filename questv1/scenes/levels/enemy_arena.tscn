@@ -5,41 +5,41 @@
 [ext_resource type="Script" path="res://scripts/combat/combat_service.gd" id="3_svc"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_ground"]
-size = Vector2(1600, 40)
+size = Vector2(6400, 160)
 
 [node name="EnemyArena" type="Node2D"]
 script = ExtResource("1_arena")
 
 [node name="SpawnPoint" type="Marker2D" parent="."]
-position = Vector2(80, 318)
+position = Vector2(320, 1272)
 
 [node name="Camera2D" type="Camera2D" parent="."]
-position = Vector2(80, 260)
+position = Vector2(320, 1040)
 script = ExtResource("2_cam")
-bounds = Rect2(0, -120, 1600, 520)
+bounds = Rect2(0, -480, 6400, 2080)
 
 [node name="CombatService" type="Node" parent="."]
 script = ExtResource("3_svc")
 
 [node name="Ground" type="StaticBody2D" parent="."]
-position = Vector2(800, 340)
+position = Vector2(3200, 1360)
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Ground"]
 shape = SubResource("RectangleShape2D_ground")
 
 [node name="Visual" type="ColorRect" parent="Ground"]
-offset_left = -800.0
-offset_top = -20.0
-offset_right = 800.0
-offset_bottom = 20.0
+offset_left = -3200.0
+offset_top = -80.0
+offset_right = 3200.0
+offset_bottom = 80.0
 color = Color(0.36, 0.3, 0.32, 1)
 
 [node name="HUD" type="CanvasLayer" parent="."]
 
 [node name="StatusLabel" type="Label" parent="HUD"]
-offset_left = 8.0
-offset_top = 8.0
-offset_right = 248.0
-offset_bottom = 48.0
-theme_override_font_sizes/font_size = 11
+offset_left = 16.0
+offset_top = 16.0
+offset_right = 496.0
+offset_bottom = 96.0
+theme_override_font_sizes/font_size = 22
 text = "arena"

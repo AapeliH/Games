@@ -9,14 +9,21 @@ extends Node
 signal inventory_changed
 signal pickup_rejected(reason: String)
 signal item_used(slot: int, instance: ItemInstance)
+signal quick_selection_changed(index: int)
+signal quick_use_failed(index: int, reason: String)
 
 const SLOT_COUNT := 20
+## HUD quick-item bar (UI_UX.md §4): four slots, LB uses, LT/RT cycle.
+const QUICK_SLOT_COUNT := 4
 
 ## Applied once in _ready when starting fresh (LOOT_AND_ECONOMY.md §8).
 @export var starting_loadout: LoadoutPreset = preload("res://data/items/starting_loadout.tres")
 
 ## slots[i] is an ItemInstance or null.
 var slots: Array = []
+## quick_slots[i] is a consumable base id or "" when unassigned.
+var quick_slots: Array[String] = []
+var selected_quick := 0
 var item_database: ItemDatabase
 var equipment: EquipmentLoadout
 var stats: PlayerStats
@@ -26,6 +33,10 @@ func _ready() -> void:
 	slots.clear()
 	for _i: int in SLOT_COUNT:
 		slots.append(null)
+	quick_slots.clear()
+	for _q: int in QUICK_SLOT_COUNT:
+		quick_slots.append("")
+	selected_quick = 0
 	item_database = ItemDatabase.new()
 	item_database.name = "ItemDatabase"
 	add_child(item_database)
@@ -131,6 +142,75 @@ func equip_from_slot(slot: int) -> bool:
 	return false
 
 
+## Assigns a stackable (consumable) base id to a quick slot. Invalid index or
+## non-consumable items are rejected without changing anything.
+func assign_quick(quick_index: int, item_id: String) -> bool:
+	if quick_index < 0 or quick_index >= QUICK_SLOT_COUNT:
+		return false
+	var definition := item_database.get_item(item_id)
+	if definition == null or not definition.is_stackable():
+		return false
+	quick_slots[quick_index] = item_id
+	quick_selection_changed.emit(selected_quick)
+	return true
+
+
+## Clears a quick slot back to unassigned.
+func clear_quick(quick_index: int) -> void:
+	if quick_index < 0 or quick_index >= QUICK_SLOT_COUNT:
+		return
+	quick_slots[quick_index] = ""
+	quick_selection_changed.emit(selected_quick)
+
+
+## LT/RT cycling. Wraps around both directions (open question in UI_UX.md
+## §4 — wrap-around chosen as the reversible placeholder; see PROJECT_STATUS).
+func cycle_quick(direction: int) -> void:
+	selected_quick = wrapi(selected_quick + direction, 0, QUICK_SLOT_COUNT)
+	quick_selection_changed.emit(selected_quick)
+
+
+func select_quick(index: int) -> void:
+	if index < 0 or index >= QUICK_SLOT_COUNT:
+		return
+	selected_quick = index
+	quick_selection_changed.emit(index)
+
+
+## LB on the selected quick slot. Unassigned slots fall back to a reversible
+## placeholder: the first stackable consumable found in the inventory is
+## auto-assigned, then used (full assignment UI arrives with the inventory
+## panel). Emits quick_use_failed("empty slot") when nothing can be used.
+func use_selected_quick() -> bool:
+	var item_id: String = quick_slots[selected_quick]
+	if item_id.is_empty():
+		item_id = _first_stackable_id()
+		if item_id.is_empty():
+			quick_use_failed.emit(selected_quick, "empty slot")
+			return false
+		quick_slots[selected_quick] = item_id
+		quick_selection_changed.emit(selected_quick)
+	for slot: int in SLOT_COUNT:
+		var instance: ItemInstance = slots[slot]
+		if instance != null and instance.base_id == item_id:
+			if use_consumable(slot):
+				return true
+			break
+	quick_use_failed.emit(selected_quick, "none left")
+	return false
+
+
+func _first_stackable_id() -> String:
+	for slot: int in SLOT_COUNT:
+		var instance: ItemInstance = slots[slot]
+		if instance == null:
+			continue
+		var definition := item_database.get_item(instance.base_id)
+		if definition != null and definition.is_stackable():
+			return instance.base_id
+	return ""
+
+
 func free_slot_count() -> int:
 	var free := 0
 	for slot: int in SLOT_COUNT:
@@ -150,7 +230,12 @@ func to_dict() -> Dictionary:
 		for slot: int in EquipmentLoadout.Slot.COUNT:
 			var instance: ItemInstance = equipment.equipped[slot]
 			equip_dicts.append(ItemInstance.to_dict(instance) if instance != null else null)
-	return {"slots": slot_dicts, "equipment": equip_dicts}
+	return {
+		"slots": slot_dicts,
+		"equipment": equip_dicts,
+		"quick_slots": quick_slots.duplicate(),
+		"selected_quick": selected_quick,
+	}
 
 
 func from_dict(data: Dictionary) -> void:
@@ -168,6 +253,13 @@ func from_dict(data: Dictionary) -> void:
 				var instance := ItemInstance.from_dict(equip_dicts[slot])
 				var definition := item_database.get_item(instance.base_id)
 				equipment.equip(slot, instance, definition)
+	quick_slots.clear()
+	for _q: int in QUICK_SLOT_COUNT:
+		quick_slots.append("")
+	var quick_dicts: Array = data.get("quick_slots", [])
+	for q: int in mini(quick_dicts.size(), QUICK_SLOT_COUNT):
+		quick_slots[q] = str(quick_dicts[q])
+	selected_quick = clampi(int(data.get("selected_quick", 0)), 0, QUICK_SLOT_COUNT - 1)
 	inventory_changed.emit()
 
 

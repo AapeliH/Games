@@ -70,15 +70,15 @@ func _ready() -> void:
 func _spawn_dummies() -> void:
 	# Three dummies at increasing defense so damage numbers can be compared.
 	var layout := [
-		{"x": 420.0, "defense": 0},
-		{"x": 620.0, "defense": 25},
-		{"x": 820.0, "defense": 100},
+		{"x": 1680.0, "defense": 0},
+		{"x": 2480.0, "defense": 25},
+		{"x": 3280.0, "defense": 100},
 	]
 	for entry: Dictionary in layout:
 		var dummy: Node2D = dummy_scene.instantiate()
 		dummy.set(&"defense_override", int(entry["defense"]))
 		add_child.call_deferred(dummy)
-		dummy.global_position = Vector2(float(entry["x"]), 320.0)
+		dummy.global_position = Vector2(float(entry["x"]), 1280.0)
 
 
 func _spawn_enemies() -> void:
@@ -89,7 +89,7 @@ func _spawn_enemies() -> void:
 	var def := enemy_spawn_config.definition
 	var positions := enemy_spawn_config.positions
 	if positions.is_empty():
-		positions = [Vector2(1020.0, 320.0)]
+		positions = [Vector2(4080.0, 1280.0)]
 	for i: int in positions.size():
 		var enemy: EnemyController = enemy_scene.instantiate()
 		var facing: int = 1 if enemy_spawn_config.facings.is_empty() else \
