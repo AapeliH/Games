@@ -4,7 +4,7 @@ Last updated: 2027-01-02
 
 ## Current stage
 
-**M5 — HUD and quick items: implemented and verified headlessly (2027-01-02), branch `M5`.** Bottom-row HUD (health left, 4 quick slots centre, mana right), `UINavigator` controller-first focus layer, quick-slot assignment/cycling/use on `InventoryService`, damage/mana/empty-slot feedback, and 12 new unit tests. GUT **59/59 passed (330 asserts)**. See M5 log below. Previous stage below.
+**M5 — HUD and quick items: implemented, playtested, and merged (2027-01-02, PR #9).** Bottom-row HUD (health left, 4 quick slots centre, mana right), `UINavigator` controller-first focus layer, quick-slot assignment/cycling/use on `InventoryService`, damage/mana/empty-slot feedback, and 12 new unit tests. GUT **59/59 passed (330 asserts)**. User playtested gamepad + keyboard: two hotfix rounds followed (HUD layout, then joypad bindings + selection sync — see M5 hotfix log below). Next per `AI_BUILD_INSTRUCTIONS.md` §8: **M6 — Loot generation and economy**. Previous stage below.
 
 **M4 — Inventory + Equipment: implemented, verified, committed (`60713ad`), and pushed to `origin/M4` (2027-01-01).** Item schema (definitions + instances with rarity/affixes), 20-slot stacking inventory, 3-slot equipment loadout (attack 1/2 + armor) wiring flat stat modifiers, a v1 item set of 12 items as data, starting loadout applied on fresh saves, and save round-trip for slots + equipment. Content validator now covers `data/items/` (definitions + loadout presets). GUT **47/47 passed (271 asserts)**, both test scenes smoke-run clean, web export rebuilt. User confirmed the M4 manual playtest. Next per `AI_BUILD_INSTRUCTIONS.md` §8: **M5 — HUD and quick items**. Previous stage below.
 
@@ -178,6 +178,14 @@ Implemented and verified headlessly (Godot 4.8-stable). The HUD reads state and 
 
 - **Wrap-around cycling** (UI_UX.md §4): LT/RT wrap around both directions instead of stopping at the ends.
 - **Quick-slot assignment** (UI_UX.md §4): no assignment UI yet; LB on an empty quick slot auto-assigns the first stackable consumable in the inventory (placeholder until the inventory panel lands in a later milestone). Assignment is plain data, so the future UI only needs to call `assign_quick`.
+
+### M5 hotfix log (2027-01-02, user playtest)
+
+Three rounds of fixes, all user-reported, all verified by user playtest (browser + editor, Xbox controller and keyboard):
+
+- **`31e5fee` M5-hudfix1 — HUD bars rendered top-left.** `Control.resized` never fires when a full-rect CanvasLayer panel enters the tree already sized, so the code-built bottom row stayed at (0,0). Fixed with a deferred initial layout pass + viewport-size fallback in `hud_controller.gd`. Added `scripts/core/build_info.gd` (`BuildInfo.VERSION`, single source of truth) shown in the boot log, HUD top-right, and Feel Lab stats label so a screenshot proves which build is running.
+- **`505c832` M5-hudfix2 — gamepad LB/LT/RT did nothing; View button triggered quick-use.** Root cause: the input map was authored with XInput-style indices, but Godot's `JoyButton` enum differs (BACK/View = 4, START = 6, LB = 9, RB = 10), and the triggers are **axes** (`JOY_AXIS_TRIGGER_LEFT` = 4, `JOY_AXIS_TRIGGER_RIGHT` = 5, `InputEventJoypadMotion`), not buttons. Fixed `quick_use` to button 9 (LB), `quick_prev`/`quick_next` to trigger axes 4/5, and `pause` from button 7 (left-stick click) to button 6 (Start) per UI_UX.md §2. Keyboard bindings untouched.
+- **`7ed321d` M5-hudfix3 — cycling LT/RT/I/O never moved the yellow selection.** Two disconnected selection states existed: `UINavigator.selected` (input) vs `InventoryService.selected_quick` (which the HUD highlight reads). Fixed by routing `navigator.selection_changed` to `inventory.select_quick(index)` in `hud_controller.gd`, with an initial sync from the loaded save. `InventoryService` is now the single source of truth for quick selection.
 
 ---
 
@@ -640,23 +648,9 @@ These assumptions are safe for the current vertical slice and should be recorded
 
 ## Current next task
 
-**M0 — Foundation is complete** (approved by user 2026-12-30). Next: start **M1** from `AI_BUILD_INSTRUCTIONS.md`.
+**M0–M5 are complete and merged.** M5 merged via PR #9 on 2027-01-02 after user playtest (gamepad + keyboard verified). Next: start **M6 — Loot generation and economy** from `AI_BUILD_INSTRUCTIONS.md` §8 on a fresh branch off `main`.
 
-M0 checklist (done):
-
-- [x] Godot 4 project.
-- [x] Folder structure.
-- [x] 640×360 viewport setup (historical; base resolution later raised to 1280×720).
-- [x] Input Map.
-- [x] Boot scene.
-- [x] Scene router.
-- [x] Save service stub.
-- [x] Seeded RNG service.
-- [x] Content validator.
-- [x] Web export smoke test.
-- [x] Updated `PROJECT_STATUS.md` after implementation.
-
-Do not start combat, loot, quests, or world content until M1 groundwork (movement + placeholder player) is in.
+Reminder: every milestone must keep the web export building and must end runnable; keep GUT green (baseline 59/59, 330 asserts).
 
 ---
 
