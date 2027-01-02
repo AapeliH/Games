@@ -30,6 +30,7 @@ var _health_frame: Panel
 var _health_fill: ColorRect
 var _mana_frame: Panel
 var _mana_fill: ColorRect
+var _version_label: Label
 var _slot_nodes: Array = [] # [{panel, icon, count, highlight}]
 
 
@@ -62,6 +63,10 @@ func _ready() -> void:
 	_refresh_health(stats.health, stats.max_health())
 	_refresh_mana(stats.mana, stats.max_mana())
 	_refresh_slots()
+	# The layout panel can enter the tree already sized, in which case its
+	# `resized` signal never fires and the bottom row would stay at (0,0).
+	# Force one layout pass after the current frame settles.
+	_layout.call_deferred()
 
 
 func _build_ui() -> void:
@@ -108,6 +113,15 @@ func _build_ui() -> void:
 		panel.add_child(highlight)
 		_slot_nodes.append({"panel": panel, "icon": icon, "count": count, "highlight": highlight})
 
+	_version_label = Label.new()
+	_version_label.name = "VersionLabel"
+	_version_label.text = BuildInfo.VERSION
+	_version_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_version_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_version_label.add_theme_color_override("font_color", Color(1, 1, 1, 0.45))
+	_version_label.add_theme_font_size_override("font_size", 16)
+	_layout_panel.add_child(_version_label)
+
 
 func _make_frame() -> Panel:
 	var panel := Panel.new()
@@ -123,8 +137,13 @@ func _make_frame() -> Panel:
 func _layout() -> void:
 	if _layout_panel == null or _slot_nodes.is_empty():
 		return
-	var w := _layout_panel.size.x
-	var h := _layout_panel.size.y
+	var panel_size := _layout_panel.size
+	if panel_size == Vector2.ZERO and get_viewport() != null:
+		# Not laid out yet; fall back to the viewport so the first deferred
+		# pass already positions everything correctly.
+		panel_size = get_viewport().get_visible_rect().size
+	var w := panel_size.x
+	var h := panel_size.y
 	var slots_width := SLOT_SIZE * float(InventoryService.QUICK_SLOT_COUNT) \
 		+ SLOT_GAP * float(InventoryService.QUICK_SLOT_COUNT - 1)
 	var slots_x := (w - slots_width) * 0.5
@@ -154,6 +173,9 @@ func _layout() -> void:
 		highlight.add_theme_stylebox_override("panel", hs)
 		highlight.position = Vector2(-4, -4)
 		highlight.size = Vector2(SLOT_SIZE + 8, SLOT_SIZE + 8)
+	if _version_label != null:
+		_version_label.position = Vector2(w - 216.0, 8.0)
+		_version_label.size = Vector2(208.0, 20.0)
 	# Keep fills sized after a resize.
 	if stats != null:
 		_refresh_health(stats.health, stats.max_health())

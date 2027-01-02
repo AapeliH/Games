@@ -184,7 +184,8 @@ func _on_player_died(_source: Node) -> void:
 func _refresh_hud() -> void:
 	if _stats_label != null and _player != null and _player.stats != null and _progression != null:
 		var s := _player.stats
-		_stats_label.text = "HP %d/%d   MP %.0f/%d\nLv %d   XP %d/%d" % [
+		_stats_label.text = "build %s\nHP %d/%d   MP %.0f/%d\nLv %d   XP %d/%d" % [
+			BuildInfo.VERSION,
 			int(ceil(s.health)), int(s.max_health()),
 			s.mana, int(s.max_mana()),
 			_progression.level, _progression.xp, _progression.xp_to_next(),
