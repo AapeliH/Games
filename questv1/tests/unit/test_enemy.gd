@@ -167,6 +167,14 @@ func test_enemy_respawn_restores_health_and_state() -> void:
 	enemy.take_hit({"damage": 9999, "source": null}, 1, _sword)
 	assert_eq(enemy.brain.state, EnemyBrain.State.DEAD)
 
+	# Corpse rules: the dead body must not block movement or loot pickup.
+	assert_false(enemy.is_physics_processing(), "corpse must stop physics on death")
+	await get_tree().physics_frame
+	var shape := enemy.get_node(^"CollisionShape2D") as CollisionShape2D
+	assert_true(shape.disabled, "corpse collision must be disabled on death")
+
 	enemy.respawn()
+	assert_false(shape.disabled, "respawn restores solid collision")
+	assert_true(enemy.is_physics_processing(), "respawn resumes physics")
 	assert_eq(enemy.brain.state, EnemyBrain.State.IDLE)
 	assert_eq(enemy.stats.health, enemy.stats.max_health())
