@@ -12,7 +12,7 @@ const DEV_ROUTE_TO_FEEL_LAB := true
 const FEEL_LAB_SCENE := "res://scenes/levels/combat_feel_lab.tscn"
 
 func _ready() -> void:
-	print("[Boot] Questv1 booting (Godot %s)" % Engine.get_version_info()["string"])
+	print("[Boot] Questv1 %s booting (Godot %s)" % [BuildInfo.VERSION, Engine.get_version_info()["string"]])
 
 	# 1. Content validation — abort hard on any error.
 	var errors := ContentValidator.validate()
