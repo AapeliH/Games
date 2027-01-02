@@ -51,7 +51,13 @@ func _ready() -> void:
 	add_child(navigator)
 	navigator.set_focus_count(InventoryService.QUICK_SLOT_COUNT)
 	navigator.confirmed.connect(_on_confirm)
-	navigator.selection_changed.connect(func(_index: int) -> void: _refresh_slots())
+	# Route the navigator's focus onto InventoryService, the single source of
+	# truth the HUD highlight reads (quick_selection_changed -> _refresh_slots).
+	# Without this, LT/RT only moved the navigator's internal index and the
+	# yellow highlight never followed.
+	navigator.selection_changed.connect(func(index: int) -> void: inventory.select_quick(index))
+	# A loaded save may select a different quick slot; adopt it up front.
+	navigator.select(inventory.selected_quick)
 	stats.health_changed.connect(_on_health_changed)
 	stats.mana_changed.connect(_on_mana_changed)
 	stats.damaged.connect(_on_damaged)
