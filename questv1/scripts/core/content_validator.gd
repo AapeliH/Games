@@ -25,6 +25,9 @@ const REQUIRED_RESOURCES := {
 		"move_speed", "jump_velocity", "gravity",
 		"coyote_time", "jump_buffer_time", "jump_cut_multiplier",
 	],
+	"res://data/balance/affix_balance.tres": [
+		"roll_ranges",
+	],
 }
 
 
@@ -37,6 +40,9 @@ static func validate() -> Array[String]:
 	_validate_attack_files(errors)
 	_validate_enemy_files(errors)
 	_validate_item_files(errors)
+	_validate_affix_balance(errors)
+	_validate_loot_files(errors)
+	_validate_vendor_files(errors)
 	return errors
 
 
@@ -214,6 +220,111 @@ static func _validate_loadout_preset(path: String, preset: LoadoutPreset, errors
 			continue
 		if not valid_ids.has(item_id):
 			errors.append("%s: references unknown item id '%s'" % [path, item_id])
+
+
+## M6 (LOOT_AND_ECONOMY.md §3, §13): every registry affix must have a roll
+## range in AffixBalance, and every range must be sane (min <= max, min > 0).
+## Extra ranges for unknown affix ids are also an error (stale data).
+static func _validate_affix_balance(errors: Array[String]) -> void:
+	var path := "res://data/balance/affix_balance.tres"
+	var res: Resource = load(path)
+	if res == null or not (res is AffixBalance):
+		errors.append("%s: not a valid AffixBalance resource" % path)
+		return
+	var ab := res as AffixBalance
+	for affix_id: String in AffixRegistry.AFFIXES:
+		if not ab.has_range(affix_id):
+			errors.append("%s: missing roll range for affix '%s'" % [path, affix_id])
+			continue
+		var r: Vector2 = ab.get_range(affix_id)
+		if r.x <= 0.0 or r.y <= 0.0:
+			errors.append("%s: affix '%s' range %s must be positive" % [path, affix_id, str(r)])
+		elif r.x > r.y:
+			errors.append("%s: affix '%s' range min %s > max %s" % [path, affix_id, str(r.x), str(r.y)])
+	for key: Variant in ab.roll_ranges:
+		if not AffixRegistry.has_affix(String(key)):
+			errors.append("%s: roll range for unknown affix '%s'" % [path, String(key)])
+
+
+## M6 (LOOT_AND_ECONOMY.md §10, §13): every .tres under data/loot_tables/
+## must be a sane LootTable with a unique non-empty id, non-empty entries,
+## and entries referencing real item ids with positive weights.
+static func _validate_loot_files(errors: Array[String]) -> void:
+	var dir := "res://data/loot_tables"
+	if not DirAccess.dir_exists_absolute(dir):
+		errors.append("%s: missing loot_tables directory" % dir)
+		return
+	var valid_item_ids := _collect_item_ids()
+	var seen_ids: Dictionary = {}
+	for file_name: String in DirAccess.get_files_at(dir):
+		if not file_name.ends_with(".tres"):
+			continue
+		var path := dir.path_join(file_name)
+		var res: Resource = load(path)
+		if res == null or not (res is LootTable):
+			errors.append("%s: not a valid LootTable resource" % path)
+			continue
+		var table := res as LootTable
+		if table.id.is_empty():
+			errors.append("%s: field 'id' is empty" % path)
+		elif seen_ids.has(table.id):
+			errors.append("%s: duplicate loot table id '%s' (also in %s)" % [path, table.id, seen_ids[table.id]])
+		else:
+			seen_ids[table.id] = path
+		if table.entries.is_empty():
+			errors.append("%s: field 'entries' is empty" % path)
+		for entry: Variant in table.entries:
+			var e := entry as Dictionary
+			if e == null or not e.has("item_id") or not e.has("weight"):
+				errors.append("%s: entry %s must have 'item_id' and 'weight'" % [path, str(entry)])
+				continue
+			if not valid_item_ids.has(String(e["item_id"])):
+				errors.append("%s: entry references unknown item id '%s'" % [path, String(e["item_id"])])
+			if int(e["weight"]) <= 0:
+				errors.append("%s: entry '%s' weight '%s' must be > 0" % [path, String(e["item_id"]), str(e["weight"])])
+
+
+## M6: every .tres under data/vendor/ must be a VendorStock whose item ids
+## all reference real items.
+static func _validate_vendor_files(errors: Array[String]) -> void:
+	var dir := "res://data/vendor"
+	if not DirAccess.dir_exists_absolute(dir):
+		errors.append("%s: missing vendor directory" % dir)
+		return
+	var valid_item_ids := _collect_item_ids()
+	for file_name: String in DirAccess.get_files_at(dir):
+		if not file_name.ends_with(".tres"):
+			continue
+		var path := dir.path_join(file_name)
+		var res: Resource = load(path)
+		if res == null or not (res is VendorStock):
+			errors.append("%s: not a valid VendorStock resource" % path)
+			continue
+		var stock := res as VendorStock
+		if stock.id.is_empty():
+			errors.append("%s: field 'id' is empty" % path)
+		if stock.item_ids.is_empty():
+			errors.append("%s: field 'item_ids' is empty" % path)
+		for item_id: String in stock.item_ids:
+			if not valid_item_ids.has(item_id):
+				errors.append("%s: references unknown item id '%s'" % [path, item_id])
+
+
+## Every ItemDefinition id under data/items/ (shared by loot/vendor checks).
+static func _collect_item_ids() -> Dictionary:
+	var valid_ids: Dictionary = {}
+	var dir := "res://data/items"
+	if not DirAccess.dir_exists_absolute(dir):
+		return valid_ids
+	for file_name: String in DirAccess.get_files_at(dir):
+		if not file_name.ends_with(".tres"):
+			continue
+		var res: Resource = load(dir.path_join(file_name))
+		if res is ItemDefinition:
+			var item := res as ItemDefinition
+			if not item.id.is_empty():
+				valid_ids[item.id] = true
+	return valid_ids
 
 
 static func _validate_one(path: String, errors: Array[String]) -> void:

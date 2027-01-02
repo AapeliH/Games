@@ -37,3 +37,7 @@ extends Resource
 ## The attack this enemy uses, resolved through AttackExecutor exactly
 ## like a player attack. Required (validated at boot).
 @export var attack: AttackDefinition = null
+
+@export_group("Loot")
+## Drop table rolled on death (LOOT_AND_ECONOMY.md §10). Null = no drops.
+@export var loot_table: LootTable = null

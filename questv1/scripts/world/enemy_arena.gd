@@ -9,6 +9,9 @@ extends Node2D
 @export var player_scene: PackedScene = preload("res://scenes/actors/player/player.tscn")
 @export var enemy_scene: PackedScene = preload("res://scenes/actors/enemies/enemy.tscn")
 @export var enemy_spawn_config: EnemySpawnConfig = preload("res://data/enemies/spawn_enemy_arena.tres")
+@export var chest_scene: PackedScene = preload("res://scenes/world/chest.tscn")
+@export var chest_table: LootTable = preload("res://data/loot_tables/lt_chest_common.tres")
+@export var chest_position: Vector2 = Vector2(2100.0, 1100.0)
 
 var _player: PlayerActor
 var _spawn_point: Marker2D
@@ -30,6 +33,7 @@ func _ready() -> void:
 	if _camera != null:
 		_camera.target = _player
 	_spawn_enemies.call_deferred()
+	_spawn_chest.call_deferred()
 	if _player != null:
 		_player.died.connect(_on_player_died)
 
@@ -50,6 +54,17 @@ func _spawn_enemies() -> void:
 		enemy.global_position = positions[i]
 		enemy.defeated.connect(_on_enemy_defeated)
 		add_child(enemy)
+
+
+## Single chest for M6 playtesting (loot/container vertical slice); walk
+## into it to roll lt_chest_common and pick up the drop.
+func _spawn_chest() -> void:
+	if chest_scene == null:
+		return
+	var chest: Chest = chest_scene.instantiate()
+	chest.loot_table = chest_table
+	chest.global_position = chest_position
+	add_child(chest)
 
 
 func _unhandled_input(event: InputEvent) -> void:

@@ -148,6 +148,20 @@ func _on_died(_source: Node) -> void:
 	set_telegraph(0.0)
 	defeated.emit(self, _source)
 	_grant_xp(_source)
+	_drop_loot()
+
+
+## Loot drop (LOOT_AND_ECONOMY.md §10): rolls the definition's LootTable
+## with the shared GameRng loot stream and spawns the result at the death
+## position. Null table or no player in the tree = no drops.
+func _drop_loot() -> void:
+	if definition == null or definition.loot_table == null:
+		return
+	var player := get_tree().get_first_node_in_group("player") as Node
+	if player == null:
+		return
+	var roller := LootSpawner.build_roller(player)
+	LootSpawner.roll_and_spawn(definition.loot_table, roller, global_position, get_parent())
 
 
 ## XP reward is data (EnemyDefinition.xp_reward) granted to the player's

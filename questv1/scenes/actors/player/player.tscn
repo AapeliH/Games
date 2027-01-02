@@ -1,4 +1,4 @@
-[gd_scene load_steps=11 format=3]
+[gd_scene load_steps=12 format=3]
 
 [ext_resource type="Script" path="res://scripts/player/player_actor.gd" id="1_pa"]
 [ext_resource type="Script" path="res://scripts/player/player_stats.gd" id="2_ps"]
@@ -8,6 +8,7 @@
 [ext_resource type="Script" path="res://scripts/combat/block_controller.gd" id="6_bc"]
 [ext_resource type="Script" path="res://scripts/player/equipment_loadout.gd" id="7_el"]
 [ext_resource type="Script" path="res://scripts/player/inventory_service.gd" id="8_iv"]
+[ext_resource type="Script" path="res://scripts/items/economy_service.gd" id="10_ec"]
 [ext_resource type="PackedScene" path="res://scenes/ui/hud/hud.tscn" id="9_hud"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_body"]
@@ -49,5 +50,8 @@ script = ExtResource("7_el")
 
 [node name="InventoryService" type="Node" parent="."]
 script = ExtResource("8_iv")
+EconomyService" type="Node" parent="."]
+script = ExtResource("10_ec")
 
+[node name="
 [node name="Hud" parent="." instance=ExtResource("9_hud")]

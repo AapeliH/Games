@@ -12,6 +12,5 @@ extends Resource
 @export var magic_affix_min: int = 1
 @export var magic_affix_max: int = 3
 
-# PROPOSED weights for rolling 1/2/3 affixes on a magic item.
-# Not specified in the design docs — reversible placeholder, recorded in PROJECT_STATUS.md.
-@export var affix_count_weights: PackedInt32Array = [50, 35, 15]
+# Weights for rolling 1/2/3 affixes on a magic item (LOOT_AND_ECONOMY.md §3).
+@export var affix_count_weights: PackedInt32Array = [40, 35, 25]

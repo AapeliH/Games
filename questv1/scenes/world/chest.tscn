@@ -1,0 +1,21 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/world/chest.gd" id="1_ch"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_chest"]
+size = Vector2(56, 40)
+
+[node name="Chest" type="Area2D"]
+collision_layer = 0
+collision_mask = 1
+script = ExtResource("1_ch")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("RectangleShape2D_chest")
+
+[node name="Visual" type="ColorRect" parent="."]
+offset_left = -28.0
+offset_top = -20.0
+offset_right = 28.0
+offset_bottom = 20.0
+color = Color(0.6, 0.45, 0.25, 1)

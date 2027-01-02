@@ -4,6 +4,8 @@ Last updated: 2027-01-02
 
 ## Current stage
 
+**M6 — Loot generation and economy: implemented, verified headlessly (2027-01-02), branch `M6`.** Loot roller (presence + weighted item + rarity + affix rolls, all `GameRng`-seeded), exact sell/buy arithmetic, vendor buy/sell atomicity, unlimited no-duplicate stash, auto-pickup with 60s expiry, enemy + chest drops, starting gold 25. Vendor/stash UI panels deferred (see M6 assumptions below). GUT **86/86 passed (2836 asserts)**. Next per `AI_BUILD_INSTRUCTIONS.md` §8: **M7**. Previous stage below.
+
 **M5 — HUD and quick items: implemented, playtested, and merged (2027-01-02, PR #9).** Bottom-row HUD (health left, 4 quick slots centre, mana right), `UINavigator` controller-first focus layer, quick-slot assignment/cycling/use on `InventoryService`, damage/mana/empty-slot feedback, and 12 new unit tests. GUT **59/59 passed (330 asserts)**. User playtested gamepad + keyboard: two hotfix rounds followed (HUD layout, then joypad bindings + selection sync — see M5 hotfix log below). Next per `AI_BUILD_INSTRUCTIONS.md` §8: **M6 — Loot generation and economy**. Previous stage below.
 
 **M4 — Inventory + Equipment: implemented, verified, committed (`60713ad`), and pushed to `origin/M4` (2027-01-01).** Item schema (definitions + instances with rarity/affixes), 20-slot stacking inventory, 3-slot equipment loadout (attack 1/2 + armor) wiring flat stat modifiers, a v1 item set of 12 items as data, starting loadout applied on fresh saves, and save round-trip for slots + equipment. Content validator now covers `data/items/` (definitions + loadout presets). GUT **47/47 passed (271 asserts)**, both test scenes smoke-run clean, web export rebuilt. User confirmed the M4 manual playtest. Next per `AI_BUILD_INSTRUCTIONS.md` §8: **M5 — HUD and quick items**. Previous stage below.
@@ -186,6 +188,40 @@ Three rounds of fixes, all user-reported, all verified by user playtest (browser
 - **`31e5fee` M5-hudfix1 — HUD bars rendered top-left.** `Control.resized` never fires when a full-rect CanvasLayer panel enters the tree already sized, so the code-built bottom row stayed at (0,0). Fixed with a deferred initial layout pass + viewport-size fallback in `hud_controller.gd`. Added `scripts/core/build_info.gd` (`BuildInfo.VERSION`, single source of truth) shown in the boot log, HUD top-right, and Feel Lab stats label so a screenshot proves which build is running.
 - **`505c832` M5-hudfix2 — gamepad LB/LT/RT did nothing; View button triggered quick-use.** Root cause: the input map was authored with XInput-style indices, but Godot's `JoyButton` enum differs (BACK/View = 4, START = 6, LB = 9, RB = 10), and the triggers are **axes** (`JOY_AXIS_TRIGGER_LEFT` = 4, `JOY_AXIS_TRIGGER_RIGHT` = 5, `InputEventJoypadMotion`), not buttons. Fixed `quick_use` to button 9 (LB), `quick_prev`/`quick_next` to trigger axes 4/5, and `pause` from button 7 (left-stick click) to button 6 (Start) per UI_UX.md §2. Keyboard bindings untouched.
 - **`7ed321d` M5-hudfix3 — cycling LT/RT/I/O never moved the yellow selection.** Two disconnected selection states existed: `UINavigator.selected` (input) vs `InventoryService.selected_quick` (which the HUD highlight reads). Fixed by routing `navigator.selection_changed` to `inventory.select_quick(index)` in `hud_controller.gd`, with an initial sync from the loaded save. `InventoryService` is now the single source of truth for quick selection.
+
+### M6 implementation log (2027-01-02, branch `M6`)
+
+Implemented and verified headlessly (Godot 4.8-stable). Per `LOOT_AND_ECONOMY.md`: drops are always valid, magic rolls correctly, affixes apply and remove cleanly (equipment layer, M4), transaction arithmetic is exact, stash transfers cannot duplicate, and everything round-trips through the existing save payload shape.
+
+- **Affix balance data** (`scripts/core/balance/affix_balance.gd` + `data/balance/affix_balance.tres`): per-affix roll ranges (max_health 8-20, max_mana 5-15, defense 2-6, attack_power_pct 0.03-0.08, block_reduction_pct 0.02-0.06, crit_chance 0.01-0.04, crit_mult 0.05-0.12, move_speed_pct 0.02-0.05). Affix values roll to integers when the range minimum is >= 1.0; percent affixes stay fractional (data-driven rule, no per-affix flag).
+- **Loot generation** (`scripts/loot/`):
+  - `loot_table.gd` (`LootTable extends Resource`): id, `Source` (ENEMY/CHEST), weighted `entries` of `{item_id, weight}`. Items only — the design has no gold-drop source (§10).
+  - `loot_roller.gd` (`LootRoller extends RefCounted`): fully injected (`ItemDatabase`, `RarityConfig`, `EconomyBalance`, `AffixBalance`, `RandomNumberGenerator`) — deterministic under a fixed seed, no global RNG. Roll order: presence chance (`item_chance_*`) -> weighted item pick -> magic chance (equippable only, so consumables are always common) -> 1-3 affixes from the category pool (count weighted by `affix_count_weights` 40/35/25, unique ids, capped attempts) -> value cached as `round(base_value * rarity multiplier)`.
+  - `loot_spawner.gd` (static helper): builds rollers from the player's `GameRng` stream (duck-typed, plain-RNG fallback for headless tests), rolls a table and spawns the pickup.
+  - Drop tables: `data/loot_tables/lt_wanderer_1.tres` (ENEMY: potions, iron_sword, leather_armor, hunting_bow, firebolt) and `lt_chest_common.tres` (CHEST: 5 equipment + 2 spells + 2 potions). `wanderer_1.tres` gained a `loot_table` export on `EnemyDefinition`.
+- **Economy** (`scripts/items/`):
+  - `economy_service.gd` (`EconomyService extends Node`, on `player.tscn`): `gold` with `earn`/`spend` (failed spend never takes partial gold; `transaction_failed(reason)` signal), `sell_price = round(value * sell_rate)`, `buy_price = round(base_value * vendor_markup)`, `to_dict`/`from_dict`.
+  - `vendor_service.gd` + `vendor_stock.gd` + `data/vendor/vendor_stock.tres` (all 12 v1 items): buy checks stock -> definition -> gold -> capacity, then adds the item and spends — a failed buy never spends. Sell takes the instance out of a slot and pays the cached sell price.
+  - `stash_service.gd`: unlimited stash, move-semantics only (`take_from_slot` first so a transfer can never duplicate; withdraw only into an empty slot), `to_dict`/`from_dict`.
+  - `InventoryService.take_from_slot(slot)` added (removes and hands over the instance, never copies).
+  - Save default: `meta.gold` starts at **25**.
+- **World integration**:
+  - `pickup.gd` + `pickup.tscn`: Area2D auto-collected on player contact (no button). Item pickups route through `add_instance` — a rejected pickup (full inventory) is NOT consumed and stays in the world. Gold pickups credit the player's `EconomyService`. Rarity-coloured name toast on success. 60s expiry (`EconomyBalance.pickup_expire_sec`).
+  - `chest.gd` + `chest.tscn`: opens once, spawns table rolls in front of the player; darkened visual when opened. Persistence deferred to M7.
+  - Enemy death now drops loot (`_drop_loot` after the XP grant); Enemy Arena spawns a common chest at a fixed position.
+- **Content validator**: extended to `affix_balance.tres` (every registered affix has a sane range, no stale ranges), every `data/loot_tables/*.tres` (valid entries, real item ids, positive weights), and every `data/vendor/*.tres` (stock ids exist). Boot aborts on any error.
+- **Tests**: new `tests/unit/test_loot.gd` (9 tests: drops only from table entries, presence chances, consumables always common, magic affixes valid/unique/in-range, integer affix rounding, cached value math, seed determinism + divergence, table item references) and `tests/unit/test_economy.gd` (18 tests: exact buy/sell prices incl. rounding cases, magic sell, earn/spend atomicity, vendor buy deduct + all four failure modes spend nothing, vendor sell, stash round-trip + no-duplicate deposit + occupied-slot rejection + serialization, economy serialization, pickup collect/reject-when-full/gold/expiry). **GUT total: 86/86 passed, 2836 asserts.**
+- Headless verification: class cache refreshed, boot OK ("Questv1 M6-alpha"), Enemy Arena smoke-run clean, web export rebuilt.
+
+#### M6 assumptions and notes (reversible)
+
+- **Vendor/stash UI panels deferred.** The inventory panel is still "proposed, not confirmed" (UI_UX.md), so M6 delivers the full logic (services + data + validator) and defers the `npc_mera` vendor scene and stash panel to the UI milestone. All services are injectable and unit-tested, so the UI only wires them.
+- **No gold drops in v1**: the design defines no gold drop source (§10); `Pickup.Kind.GOLD` exists for later sources (e.g. M7+), but enemy/chest tables roll items only.
+- **Affix-count weights 40/35/25** come from the design doc (§3) via `RarityConfig.affix_count_weights`; index i rolls `magic_affix_min + i` affixes.
+- **Affix value rounding rule** (integer when range min >= 1.0) is data-driven so the design's flat affixes and percent affixes coexist without flags.
+- **Chest persistence deferred to M7** (chests reopen every visit for now); loot pickup persistence in saves likewise deferred.
+- **LootSpawner RNG**: uses `GameRng.stream("loot")` when the player exposes the autoload contract, otherwise a plain seeded RNG so headless tests stay deterministic.
+- **Starting gold 25** in `SaveService.DEFAULT_STATE` (design §4: enough for a minor potion round-trip demo).
 
 ---
 
