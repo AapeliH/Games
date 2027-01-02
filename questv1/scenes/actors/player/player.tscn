@@ -50,8 +50,8 @@ script = ExtResource("7_el")
 
 [node name="InventoryService" type="Node" parent="."]
 script = ExtResource("8_iv")
-EconomyService" type="Node" parent="."]
+
+[node name="EconomyService" type="Node" parent="."]
 script = ExtResource("10_ec")
 
-[node name="
 [node name="Hud" parent="." instance=ExtResource("9_hud")]
