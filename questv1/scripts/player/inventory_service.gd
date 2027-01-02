@@ -219,6 +219,20 @@ func free_slot_count() -> int:
 	return free
 
 
+## Removes and returns the instance in `slot` (vendor selling, stash
+## deposits). The slot becomes empty; the instance is handed over, never
+## copied, so callers cannot duplicate it. Null for empty/invalid slots.
+func take_from_slot(slot: int) -> ItemInstance:
+	if slot < 0 or slot >= SLOT_COUNT:
+		return null
+	var instance: ItemInstance = slots[slot]
+	if instance == null:
+		return null
+	slots[slot] = null
+	inventory_changed.emit()
+	return instance
+
+
 ## Save payload (§11 instances; SaveService wiring itself is deferred).
 func to_dict() -> Dictionary:
 	var slot_dicts: Array = []

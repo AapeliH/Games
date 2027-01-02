@@ -1,0 +1,8 @@
+[gd_resource type="Resource" script_class="VendorStock" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/items/vendor_stock.gd" id="1_vs"]
+
+[resource]
+script = ExtResource("1_vs")
+id = "vendor_stock_v1"
+item_ids = PackedStringArray("iron_sword", "steel_axe", "hunting_bow", "firebolt", "frost_nova", "leather_armor", "chain_mail", "tower_plate", "minor_health_potion", "minor_mana_potion", "health_potion", "mana_potion")

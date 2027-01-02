@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="AffixBalance" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/balance/affix_balance.gd" id="1_ab"]
+
+[resource]
+script = ExtResource("1_ab")
+roll_ranges = {
+"max_health": Vector2(8, 20),
+"max_mana": Vector2(5, 15),
+"defense": Vector2(2, 6),
+"attack_power_pct": Vector2(0.03, 0.08),
+"block_reduction_pct": Vector2(0.02, 0.06),
+"crit_chance": Vector2(0.01, 0.04),
+"crit_mult": Vector2(0.05, 0.12),
+"move_speed_pct": Vector2(0.02, 0.05)
+}

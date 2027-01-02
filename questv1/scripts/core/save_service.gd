@@ -20,7 +20,9 @@ const DEFAULT_STATE := {
 		"xp": 0,
 	},
 	"meta": {
-		"gold": 0,
+		# Starting purse so the vendor/economy slice is usable from turn one
+		# (LOOT_AND_ECONOMY.md economy assumptions).
+		"gold": 25,
 		"unlocks": [],
 	},
 	"settings": {

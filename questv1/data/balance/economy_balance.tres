@@ -8,3 +8,4 @@ rarity_multiplier_common = 1.0
 rarity_multiplier_magic = 1.5
 sell_rate = 0.25
 vendor_markup = 1.15
+pickup_expire_sec = 60.0

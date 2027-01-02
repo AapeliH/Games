@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="LootTable" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/loot/loot_table.gd" id="1_lt"]
+
+[resource]
+script = ExtResource("1_lt")
+id = "lt_wanderer_1"
+drop_source = 0
+entries = Array[Dictionary]([{
+"item_id": "minor_health_potion",
+"weight": 35
+}, {
+"item_id": "minor_mana_potion",
+"weight": 15
+}, {
+"item_id": "iron_sword",
+"weight": 15
+}, {
+"item_id": "leather_armor",
+"weight": 15
+}, {
+"item_id": "hunting_bow",
+"weight": 10
+}, {
+"item_id": "firebolt",
+"weight": 10
+}])
