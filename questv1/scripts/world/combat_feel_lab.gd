@@ -13,6 +13,9 @@ const ATTACK_LIBRARY: Array[String] = [
 	"res://data/attacks/a_mana_flood.tres",
 ]
 
+## Dev hop target for the T key (M6 chest playtest; real routing lands in M7+).
+const ARENA_SCENE := "res://scenes/levels/enemy_arena.tscn"
+
 @export var player_scene: PackedScene = preload("res://scenes/actors/player/player.tscn")
 @export var dummy_scene: PackedScene = preload("res://scenes/actors/dummies/dummy.tscn")
 @export var enemy_scene: PackedScene = preload("res://scenes/actors/enemies/enemy.tscn")
@@ -146,6 +149,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			for enemy: Node in get_tree().get_nodes_in_group("enemy"):
 				if enemy.has_method("respawn"):
 					enemy.respawn()
+		KEY_T:
+			# Dev hop to the Enemy Arena (M6 chest playtest); arena hops back.
+			SceneRouter.change_mode(GameState.GameMode.ARENA, ARENA_SCENE)
 
 
 func _refresh_slot_defs() -> void:
@@ -206,4 +212,4 @@ func _refresh_hud() -> void:
 		_feedback_label.text = _feedback_text if _feedback_timer > 0.0 else ""
 		_feedback_label.add_theme_color_override("font_color", _feedback_color)
 	if _help_label != null:
-		_help_label.text = "J/K attack   Q/E cycle Atk1   Z/C cycle Atk2   R reset dummies\nDummies: DEF 0 / DEF 25 / DEF 100   F1 +XP  F2 kill  F3 heal  F5 save  F9 load"
+		_help_label.text = "J/K attack   Q/E cycle Atk1   Z/C cycle Atk2   R reset dummies   T enemy arena\nDummies: DEF 0 / DEF 25 / DEF 100   F1 +XP  F2 kill  F3 heal  F5 save  F9 load"

@@ -6,6 +6,9 @@
 class_name EnemyArena
 extends Node2D
 
+## Dev hop target for the T key (mirror of the Feel Lab's T key).
+const FEEL_LAB_SCENE := "res://scenes/levels/combat_feel_lab.tscn"
+
 @export var player_scene: PackedScene = preload("res://scenes/actors/player/player.tscn")
 @export var enemy_scene: PackedScene = preload("res://scenes/actors/enemies/enemy.tscn")
 @export var enemy_spawn_config: EnemySpawnConfig = preload("res://data/enemies/spawn_enemy_arena.tres")
@@ -71,11 +74,15 @@ func _unhandled_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if key == null or not key.pressed or key.echo:
 		return
-	if key.keycode == KEY_R:
-		# Respawn all defeated enemies for another round.
-		for enemy: Node in get_tree().get_nodes_in_group("enemy"):
-			if enemy.has_method("respawn"):
-				enemy.respawn()
+	match key.keycode:
+		KEY_R:
+			# Respawn all defeated enemies for another round.
+			for enemy: Node in get_tree().get_nodes_in_group("enemy"):
+				if enemy.has_method("respawn"):
+					enemy.respawn()
+		KEY_T:
+			# Dev hop back to the Combat Feel Lab (mirror of its T key).
+			SceneRouter.change_mode(GameState.GameMode.ARENA, FEEL_LAB_SCENE)
 
 
 func _process(delta: float) -> void:
@@ -95,7 +102,7 @@ func _refresh_status() -> void:
 		var enemy := _e as EnemyController
 		if enemy != null and enemy.stats != null and enemy.stats.health > 0.0:
 			alive += 1
-	_status_label.text = "Enemies alive: %d\nR respawn enemies" % alive
+	_status_label.text = "Enemies alive: %d\nR respawn enemies\nT back to Feel Lab\nChest: far east (~2100, 1100)" % alive
 
 
 func _on_enemy_defeated(_enemy: Node, _source: Node) -> void:
