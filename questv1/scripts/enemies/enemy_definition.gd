@@ -41,3 +41,17 @@ extends Resource
 @export_group("Loot")
 ## Drop table rolled on death (LOOT_AND_ECONOMY.md §10). Null = no drops.
 @export var loot_table: LootTable = null
+
+@export_group("Persistence")
+## Persistent enemies (bosses, guardians) stay defeated once beaten
+## (WORLD_AND_PROGRESS.md §4). Regular enemies ignore this and respawn
+## on every level entry.
+@export var persistent: bool = false
+
+## Id used for the defeat flag. Empty falls back to `id`.
+@export var persistent_id: String = ""
+
+
+## The stable id the level framework records on defeat.
+func get_persistent_id() -> String:
+	return persistent_id if not persistent_id.is_empty() else id

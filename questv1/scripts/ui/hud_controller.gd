@@ -48,6 +48,8 @@ func _ready() -> void:
 		return
 	navigator = UINavigator.new()
 	navigator.name = "UINavigator"
+	# M7: trade panels (vendor/stash) suspend HUD navigation via this group.
+	navigator.add_to_group("ui_navigator")
 	add_child(navigator)
 	navigator.set_focus_count(InventoryService.QUICK_SLOT_COUNT)
 	navigator.confirmed.connect(_on_confirm)

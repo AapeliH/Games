@@ -10,6 +10,9 @@ signal confirmed(index: int)
 
 var focus_count := 0
 var selected := 0
+## When false, the navigator ignores all input (M7: trade panels suspend the
+## HUD quick-item navigator while they are open).
+var enabled := true
 
 
 func set_focus_count(count: int) -> void:
@@ -43,7 +46,7 @@ func confirm_selected() -> void:
 
 
 func _unhandled_input(_event: InputEvent) -> void:
-	if focus_count <= 0:
+	if not enabled or focus_count <= 0:
 		return
 	if Input.is_action_just_pressed("quick_next"):
 		cycle(1)

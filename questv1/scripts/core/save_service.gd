@@ -19,11 +19,21 @@ const DEFAULT_STATE := {
 		"character_level": 1,
 		"xp": 0,
 	},
+	"levels": {
+		# Per-level permanent progress (WORLD_AND_PROGRESS.md §3):
+		# level_id -> LevelProgressState.to_dict(). Added in M7; older saves
+		# simply lack the key and fall back to this empty default.
+	},
 	"meta": {
 		# Starting purse so the vendor/economy slice is usable from turn one
 		# (LOOT_AND_ECONOMY.md economy assumptions).
 		"gold": 25,
 		"unlocks": [],
+	},
+	"stash": {
+		# Unlimited city stash contents (StashService.to_dict()), M7. Older
+		# saves lack the key and fall back to this empty default.
+		"items": [],
 	},
 	"settings": {
 		"master_volume": 1.0,

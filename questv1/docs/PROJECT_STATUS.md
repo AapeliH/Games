@@ -4,6 +4,8 @@ Last updated: 2027-01-02
 
 ## Current stage
 
+**M7 — Level framework, persistence, vendor/stash UI: implemented, verified headlessly (2027-01-02), branch `M7`.** `LevelProgressState` (chests/secrets/persistent kills/flags) persisted per-level inside the save, `LevelBase` framework (enemy spawning from data, checkpoint respawn, hazards, persistent enemy defeat flags), chest/secret persistence, vendor + stash trade panels via `InteractStation` (new `interact` input action), and a showcase level exercising every system. GUT **96/96 passed (2883 asserts)**. Next per `AI_BUILD_INSTRUCTIONS.md` §8: **M8**. Previous stage below.
+
 **M6 — Loot generation and economy: implemented, verified headlessly (2027-01-02), branch `M6`.** Loot roller (presence + weighted item + rarity + affix rolls, all `GameRng`-seeded), exact sell/buy arithmetic, vendor buy/sell atomicity, unlimited no-duplicate stash, auto-pickup with 60s expiry, enemy + chest drops, starting gold 25. Vendor/stash UI panels deferred (see M6 assumptions below). GUT **86/86 passed (2836 asserts)**. Next per `AI_BUILD_INSTRUCTIONS.md` §8: **M7**. Previous stage below.
 
 **M5 — HUD and quick items: implemented, playtested, and merged (2027-01-02, PR #9).** Bottom-row HUD (health left, 4 quick slots centre, mana right), `UINavigator` controller-first focus layer, quick-slot assignment/cycling/use on `InventoryService`, damage/mana/empty-slot feedback, and 12 new unit tests. GUT **59/59 passed (330 asserts)**. User playtested gamepad + keyboard: two hotfix rounds followed (HUD layout, then joypad bindings + selection sync — see M5 hotfix log below). Next per `AI_BUILD_INSTRUCTIONS.md` §8: **M6 — Loot generation and economy**. Previous stage below.
@@ -222,6 +224,36 @@ Implemented and verified headlessly (Godot 4.8-stable). Per `LOOT_AND_ECONOMY.md
 - **Chest persistence deferred to M7** (chests reopen every visit for now); loot pickup persistence in saves likewise deferred.
 - **LootSpawner RNG**: uses `GameRng.stream("loot")` when the player exposes the autoload contract, otherwise a plain seeded RNG so headless tests stay deterministic.
 - **Starting gold 25** in `SaveService.DEFAULT_STATE` (design §4: enough for a minor potion round-trip demo).
+
+### M7 implementation log (2027-01-02, branch `M7`)
+
+Implemented and verified headlessly (Godot 4.8-stable). Per `WORLD_AND_PROGRESS.md`: levels are data-driven, per-level progress persists through `SaveService`, death restarts at the last checkpoint, and the vendor/stash UI (deferred from M6) is wired onto the M6 services.
+
+- **Level progress state** (`scripts/core/level_progress_state.gd`, `LevelProgressState extends RefCounted`): per-level `level_id`, opened chests, found secrets, persistent enemy defeat ids, free-form flags, quest-kill counters, and a session-only `checkpoint_id` (never serialized). Tolerant `from_dict` (wrong/missing types fall back to empty containers) and `to_dict` round-trip.
+- **Save integration** (`scripts/core/save_service.gd`): `DEFAULT_STATE` gains `levels: {}` and `stash: {items: []}`; `load_game()` merges missing top-level keys from defaults, so old M4-M6 saves upgrade in place. Level progress stores at `state["levels"][level_id]`; stash persists at `state["stash"]`.
+- **World objects**:
+  - `chest.gd`: `opened(chest)` signal, `is_open` guard (opens once, no re-drop), `mark_opened_without_drop()` for restoring persisted state. `LevelBase` marks chests opened in the save.
+  - `secret_area.gd`: `discovered(secret_id)` signal + `mark_discovered()`; green tint when already found.
+  - `enemy_definition.gd`: `persistent` flag + `persistent_id` (falls back to `id`); persistent enemies skipped on level load when already defeated in the save.
+  - `level_exit.gd`, `checkpoint.gd`, `hazard.gd`: typed signals (`exit_reached`, `reached`, `triggered`) for levels to react to.
+- **Level framework** (`scripts/world/level_base.gd`, `LevelBase extends Node2D`): exports `level_id`, player/enemy scenes, and `spawn_configs: Array[EnemySpawnConfig]`. Handles deferred player spawn, camera wiring, enemy spawning from data (skipping persistent-defeated ids, connecting `defeated` for persistence), checkpoint respawn (1.5s timer, session-only checkpoint), hazard damage (lethal), chest/secret persistence load+save via `SaveService`, and death -> checkpoint restart.
+- **Vendor/stash UI** (the deferred M6 panels):
+  - `interact_station.gd` (`InteractStation extends Area2D`): station visual + prompt label, emits `interacted` on the new **`interact` input action** (E / joypad button 7, added to `project.godot`). Owning level supplies the collision shape.
+  - `trade_panel.gd` (`TradePanel extends CanvasLayer`): shared section/row keyboard+gamepad navigation (quick cycle, quick-use activate, pause closes), relayout on viewport resize, and toggling of the `ui_navigator` group so HUD focus is suspended while a panel is open.
+  - `vendor_panel.gd`: buy section (stock) + sell section (bag) over `VendorService`; live gold readout; in-place refresh after each transaction.
+  - `stash_panel.gd`: stash + bag transfer over `StashService`; persists to `state["stash"]` on close.
+  - `ui_navigator.gd` / `hud_controller.gd`: join/toggle via the `ui_navigator` group; panels disable HUD navigation while open.
+- **Showcase level** (`scenes/levels/showcase_level.tscn` + `scripts/world/showcase_level.gd`, `data/enemies/spawn_showcase.tres`): grey-box level exercising everything - vendor + stash stations, 2 chests, checkpoint, secret, hazard, exit zone, 2 reusable `wanderer_1` spawns; panels freeze player input while open and wire the player's `EconomyService`/`InventoryService` on ready.
+- **Tests**: new `tests/unit/test_level_progress.gd` (10 tests: state round-trip, checkpoint exclusion, idempotent marks, malformed-dict tolerance, save defaults, level progress + stash save/load round-trips, chest opens once + persisted-open chest does not re-drop + fresh chest drops). **GUT total: 96/96 passed, 2883 asserts.**
+- Headless verification: class cache refreshed, showcase scene smoke-run clean, web export rebuilt and boot-verified in the browser (clean console).
+
+#### M7 assumptions and notes (reversible)
+
+- **Checkpoint is session-only**: `checkpoint_id` is excluded from the save by design (death restart within a session; a fresh load respawns at the level spawn point).
+- **Stations supply their own collision shape from the level** (`InteractStation` builds visual/prompt only) so the shape stays tunable per level without editing the station script.
+- **Panels freeze the player via `PlayerActor.input_enabled`** rather than removing the body; velocity is zeroed on freeze to avoid mid-air drift.
+- **`Chest.is_open` rename**: the boolean was renamed from `opened` because it clashed with the `opened(chest)` signal.
+- Typed resource arrays serialize unreliably in hand-written `.tscn` files, so `ShowcaseLevel` preloads its spawn config/chest table as `@export` defaults instead.
 
 ---
 

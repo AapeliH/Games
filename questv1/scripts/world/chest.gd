@@ -1,14 +1,18 @@
 ## Chest / container (LOOT_AND_ECONOMY.md §10): single-open. First player
 ## contact rolls its LootTable (chest chances from RarityConfig) and spawns
-## the result as a world pickup at the chest's position. Grey-box visual
-## change on open; persistence of opened state is deferred to M7 (saves).
+## the result as a world pickup at the chest's position. Opened state is
+## persisted per level by the level framework (M7, WORLD_AND_PROGRESS.md §3).
 class_name Chest
 extends Area2D
 
+signal opened(chest: Chest)
+
+## Stable id used for persistence ("stay opened"). Empty = not persisted.
+@export var chest_id: String = ""
 @export var loot_table: LootTable
 
 ## True once opened; further contacts do nothing.
-var opened := false
+var is_open := false
 
 var _visual: ColorRect
 
@@ -19,19 +23,28 @@ func _ready() -> void:
 
 
 func _on_body_entered(body: Node) -> void:
-	if opened or body == null or not body.is_in_group("player"):
+	if is_open or body == null or not body.is_in_group("player"):
 		return
 	open_chest(body)
+
+
+## Applies persisted opened state on level entry: darkened, no drop, no
+## signal. Idempotent and safe to call before or after _ready().
+func mark_opened_without_drop() -> void:
+	is_open = true
+	if _visual != null:
+		_visual.modulate = Color(0.45, 0.35, 0.25, 1.0)
 
 
 ## Rolls and spawns the drop. Returns true when this call opened the chest.
 ## Exposed for headless tests (same path as physics contact).
 func open_chest(player: Node) -> bool:
-	if opened:
+	if is_open:
 		return false
-	opened = true
+	is_open = true
 	if _visual != null:
 		_visual.modulate = Color(0.45, 0.35, 0.25, 1.0)
+	opened.emit(self)
 	if loot_table == null:
 		push_warning("Chest: no loot_table assigned; nothing to drop.")
 		return true
