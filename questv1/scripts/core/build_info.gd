@@ -4,4 +4,4 @@
 class_name BuildInfo
 extends RefCounted
 
-const VERSION := "M5-hudfix1"
+const VERSION := "M5-hudfix2"
